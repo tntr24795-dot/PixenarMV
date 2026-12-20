@@ -1,7 +1,7 @@
 "use client";
 import { PRICING_VERSION } from "@/lib/pricing";
 import { ChangeEvent, useMemo, useState } from "react";
-import { isFamilyStudioModel } from "@/lib/family-video-pricing";
+import { isFamilyStudioModel, isHappyWanStudioModel } from "@/lib/family-video-pricing";
 import { creditsFor, videoModels } from "@/lib/models";
 import { createClient } from "@/lib/supabase/client";
 import { mainSiteUrl } from "@/lib/brand-links";
@@ -92,9 +92,11 @@ export default function CreateStudio({
         : "film"
       : initialMode,
   );
-  const [modelId, setModelId] = useState(initialTemplate?.modelId ?? "runway-4-5");
-  const [duration, setDuration] = useState(8);
-  const [resolution, setResolution] = useState("720p");
+  const savedFirstScene = initialProject?.scenes[0];
+  const initialHappyWan = isHappyWanStudioModel(savedFirstScene?.model ?? "") ? savedFirstScene : undefined;
+  const [modelId, setModelId] = useState(initialHappyWan?.model ?? initialTemplate?.modelId ?? "runway-4-5");
+  const [duration, setDuration] = useState(initialHappyWan?.duration_seconds ?? 8);
+  const [resolution, setResolution] = useState(initialHappyWan?.model === "happywan-prime-hdr" ? "4k" : "720p");
   const [selected, setSelected] = useState(1);
   const [title, setTitle] = useState(
     initialProject?.title ?? initialTemplate?.title ?? "Untitled project",
@@ -167,16 +169,16 @@ export default function CreateStudio({
       ),
     [modelId, model, scenes, resolution],
   );
-  function chooseModel(id: string) {
+  function chooseModel(id: string, requestedDuration = duration) {
     const next = videoModels.find((m) => m.id === id)!;
     setModelId(id);
     if (
       !next.resolutions?.includes(resolution) ||
       (id === "grok-imagine-1-5" && resolution === "1080p" && currentReferences.some((asset) => asset.kind === "reference_image"))
     ) setResolution(next.resolutions?.includes("720p") ? "720p" : next.resolutions?.[0] || "720p");
-    setDuration(
-      next.durations.includes(duration) ? duration : next.durations[0],
-    );
+    const nextDuration = next.durations.includes(requestedDuration) ? requestedDuration : next.durations[0];
+    setDuration(nextDuration);
+    return nextDuration;
   }
   async function ensureProject() {
     if (projectId) return projectId;
@@ -438,21 +440,22 @@ export default function CreateStudio({
       ),
     );
     try {
-      await patchScene({ durationSeconds: nextDuration });
+      await patchScene({ durationSeconds: nextDuration, ...(nextDuration > 30 ? { modelId } : {}) });
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Unable to save scene duration.");
     }
   }
 
   async function setSceneModel(nextModelId: string) {
-    chooseModel(nextModelId);
+    const touchesHappyWan = isHappyWanStudioModel(nextModelId) || isHappyWanStudioModel(modelId) || currentScene.duration > 30;
+    const nextDuration = chooseModel(nextModelId);
     setScenes((current) =>
       current.map((scene, index) =>
-        index === selected - 1 ? { ...scene, modelId: nextModelId } : scene,
+        index === selected - 1 ? { ...scene, modelId: nextModelId, ...(touchesHappyWan ? { duration: nextDuration } : {}) } : scene,
       ),
     );
     try {
-      await patchScene({ modelId: nextModelId });
+      await patchScene({ modelId: nextModelId, ...(touchesHappyWan ? { durationSeconds: nextDuration } : {}) });
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Unable to save scene model.");
     }
@@ -464,7 +467,7 @@ export default function CreateStudio({
     const savedModel = scene.modelId && videoModels.some((item) => item.id === scene.modelId)
       ? scene.modelId
       : modelId;
-    if (savedModel !== modelId) chooseModel(savedModel);
+    if (savedModel !== modelId) chooseModel(savedModel, isHappyWanStudioModel(savedModel) || isHappyWanStudioModel(modelId) ? scene.duration : duration);
   }
 
   async function deleteCurrentScene() {

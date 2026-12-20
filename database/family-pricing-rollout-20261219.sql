@@ -1,6 +1,11 @@
 -- PIXENAR STUDIO only. Apply before deploying the new catalogue.
 -- Existing quote branches, ownership checks, credit wallet reservation logic and grants are intentionally preserved.
 BEGIN;
+-- Keep the existing 2–30 second scene limit except for HappyWan / Prime / HDR.
+ALTER TABLE public.scenes DROP CONSTRAINT scenes_duration_seconds_check;
+ALTER TABLE public.scenes ADD CONSTRAINT scenes_duration_seconds_check
+  CHECK (duration_seconds BETWEEN 2 AND 30 OR
+    (duration_seconds BETWEEN 31 AND 45 AND coalesce(model, '') IN ('happywan','happywan-prime','happywan-prime-hdr')));
 -- Permit the single start-frame image kind required by the new family models.
 -- No unrelated reference kinds, RLS, owner or grants are changed.
 ALTER TABLE public.project_assets DROP CONSTRAINT project_assets_kind_check;
@@ -34,11 +39,11 @@ begin
       v_rate:=case p_resolution when '480p' then 0.03 when '768p' then 0.04 end;
     elsif p_model='minimax-h3-highspeed' and p_duration between 5 and 15 then
       v_rate:=case p_resolution when '480p' then 0.04 when '768p' then 0.06 end;
-    elsif p_model='happywan' and p_duration between 2 and 30 then
+    elsif p_model='happywan' and p_duration between 2 and 45 then
       v_rate:=case p_resolution when '480p' then 0.05 when '720p' then 0.1 when '1080p' then 0.2 end;
-    elsif p_model='happywan-prime' and p_duration between 2 and 30 then
+    elsif p_model='happywan-prime' and p_duration between 2 and 45 then
       v_rate:=case p_resolution when '480p' then 0.068 when '720p' then 0.14 when '1080p' then 0.28 when '4k' then 0.51 end;
-    elsif p_model='happywan-prime-hdr' and p_duration between 2 and 30 then
+    elsif p_model='happywan-prime-hdr' and p_duration between 2 and 45 then
       v_rate:=case p_resolution when '4k' then 0.59 end;
     end if;
     if v_rate is null then raise exception 'unsupported model, duration or resolution'; end if;

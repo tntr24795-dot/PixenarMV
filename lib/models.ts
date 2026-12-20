@@ -26,7 +26,7 @@ for (const studioId of new Set(FAMILY_TIERS.map(t => t[1]))) {
   videoModels.push({
     id: studioId, name: tier[3], provider: "Runway",
     credits: 1, durations: range(tier[6], tier[7]), available: true,
-    badge: tier[2].startsWith("happywan") ? "Native audio · up to 30s" : "MiniMax · up to 15s",
+    badge: tier[2].startsWith("happywan") ? "Native audio · up to 45s" : "MiniMax · up to 15s",
     bestFor: "Text or single start-frame image to video",
     resolutions: tiers.map(t => t[4]),
   });
