@@ -4,17 +4,9 @@ import RunwayML from "@runwayml/sdk";
 import { gateway } from "@ai-sdk/gateway";
 import { generateText } from "ai";
 
-export type RenderReference = { uri: string; type: "image" | "video" | "audio" };
-
-export type RenderInput = {
-  generationId: string;
-  model: string;
-  prompt: string;
-  duration: number;
-  aspectRatio: string;
-  resolution: string;
-  references?: RenderReference[];
-};
+import { FAMILY_TIERS, isFamilyStudioModel } from "../family-video-pricing";
+import { buildRunwayPayload, type RenderInput } from "./runway-payload";
+export type { RenderInput, RenderReference } from "./runway-payload";
 
 export type ProviderState = {
   status: "queued" | "processing" | "succeeded" | "failed";
@@ -41,70 +33,13 @@ const providerModels: Record<string, string> = {
   "grok-imagine-1-5": "grok_imagine_1_5",
   "seedance-2-0": "seedance2",
   "seedance-2-5": "seedance2_5",
+  ...Object.fromEntries(FAMILY_TIERS.map(t => [t[1], t[2]])),
 };
 
 function client() {
   const apiKey = process.env.RUNWAYML_API_SECRET;
   if (!apiKey) throw new Error("RUNWAYML_API_SECRET is not configured.");
   return new RunwayML({ apiKey, maxRetries: 0 });
-}
-
-function pixelRatio(aspectRatio: string, resolution: string) {
-  const portrait = aspectRatio === "9:16";
-  if (resolution === "480p") return portrait ? "480:854" : "854:480";
-  if (resolution === "1080p") return portrait ? "1080:1920" : "1920:1080";
-  return portrait ? "720:1280" : "1280:720";
-}
-
-function runwayParams(input: RenderInput, providerModel: string) {
-  const promptText = input.prompt.slice(0, input.model === "runway-4-5" ? 1000 : 3500);
-  const images=(input.references ?? []).filter(r=>r.type==="image").map(r=>({uri:r.uri}));
-  const videos=(input.references ?? []).filter(r=>r.type==="video").map(r=>({type:"video" as const,uri:r.uri}));
-  const audio=(input.references ?? []).filter(r=>r.type==="audio").map(r=>({type:"audio" as const,uri:r.uri}));
-
-  if (input.model === "grok-imagine-1-5") {
-    return {
-      model: providerModel,
-      promptText,
-      duration: input.duration,
-      ratio: input.aspectRatio === "9:16" ? "9:16" : "16:9",
-      resolution: input.resolution,
-      ...(images.length ? { references: images } : {}),
-      ...(audio.length ? { referenceAudio: audio } : {}),
-    };
-  }
-
-  if (input.model === "seedance-2-5") {
-    return {
-      model: providerModel,
-      promptText,
-      duration: input.duration,
-      ratio: pixelRatio(input.aspectRatio, input.resolution),
-      ...(images.length ? { references: images } : {}),
-      ...(videos.length ? { referenceVideos: videos } : {}),
-      ...(audio.length ? { referenceAudio: audio } : {}),
-    };
-  }
-
-  if (input.model === "seedance-2-0") {
-    return {
-      model: providerModel,
-      promptText,
-      duration: input.duration,
-      ratio: pixelRatio(input.aspectRatio, input.resolution),
-    };
-  }
-
-  const portrait = input.aspectRatio === "9:16";
-  const supports1080 = input.model !== "runway-4-5";
-  const ratio =
-    input.resolution === "480p"
-      ? portrait ? "480:832" : "832:480"
-      : input.resolution === "1080p" && supports1080
-        ? portrait ? "1080:1920" : "1920:1080"
-        : portrait ? "720:1280" : "1280:720";
-
-  return { model: providerModel, promptText, duration: input.duration, ratio };
 }
 
 export function hasVideoProviderConfiguration(model = "runway-4-5") {
@@ -145,6 +80,7 @@ export async function generateGeminiOmniVideo(input: RenderInput): Promise<Provi
 export async function submitVideo(input: RenderInput) {
   const gatewayModelId = gatewayModels[input.model];
   if (gatewayModelId) {
+    if (![4, 6, 8].includes(input.duration)) throw new Error("Veo duration must be 4, 6 or 8 seconds.");
     const model = gateway.videoModel(gatewayModelId);
     if (!model.doStart || !model.doStatus) {
       throw new Error("AI Gateway model does not support asynchronous video generation.");
@@ -169,9 +105,13 @@ export async function submitVideo(input: RenderInput) {
   }
   const providerModel = providerModels[input.model];
   if (!providerModel) throw new Error(`Unsupported provider model: ${input.model}`);
-  const task = await client().textToVideo.create(runwayParams(input, providerModel) as never, {
-    idempotencyKey: `pixenar-${input.generationId}`,
-  });
+  const body = buildRunwayPayload(input, providerModel);
+  const options = { idempotencyKey: `pixenar-${input.generationId}` };
+  const runway = client();
+  const imageMode = isFamilyStudioModel(input.model) && Object.hasOwn(body, "promptImage");
+  const task = imageMode
+    ? await runway.imageToVideo.create(body as never, options)
+    : await runway.textToVideo.create(body as never, options);
   return { taskId: task.id, providerStatus: "PENDING" };
 }
 

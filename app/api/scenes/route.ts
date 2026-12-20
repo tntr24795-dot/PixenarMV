@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { authenticatedClient, readJson } from "@/lib/api/auth";
+import { isFamilyStudioModel, sceneDurationLimit } from "@/lib/family-video-pricing";
 
 const allowedModels = new Set([
   "veo-3-1-fast",
@@ -31,13 +32,22 @@ export async function PATCH(request: Request) {
   if (body?.cameraDirection !== undefined) values.camera_direction = String(body.cameraDirection).trim().slice(0, 120) || null;
   if (body?.modelId !== undefined) {
     const modelId = String(body.modelId);
-    if (!allowedModels.has(modelId)) return NextResponse.json({ error: "Unsupported video model." }, { status: 400 });
+    if (!allowedModels.has(modelId) && !isFamilyStudioModel(modelId)) return NextResponse.json({ error: "Unsupported video model." }, { status: 400 });
     values.model = modelId;
   }
   if (body?.durationSeconds !== undefined) {
     const duration = Number(body.durationSeconds);
-    if (!Number.isFinite(duration) || duration < 2 || duration > 30) {
-      return NextResponse.json({ error: "Scene duration must be between 2 and 30 seconds." }, { status: 400 });
+    let effectiveModel = String(values.model ?? "");
+    if (duration > 30 && !effectiveModel) {
+      const { data: scene, error } = await supabase.from("scenes")
+        .select("model").eq("id", sceneId).eq("user_id", userId).maybeSingle();
+      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+      if (!scene) return NextResponse.json({ error: "Scene not found." }, { status: 404 });
+      effectiveModel = String(scene.model ?? "");
+    }
+    const maxDuration = sceneDurationLimit(effectiveModel);
+    if (!Number.isInteger(duration) || duration < 2 || duration > maxDuration) {
+      return NextResponse.json({ error: `Scene duration must be between 2 and ${maxDuration} seconds.` }, { status: 400 });
     }
     values.duration_seconds = duration;
   }
