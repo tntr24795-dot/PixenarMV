@@ -1,4 +1,5 @@
 "use client";
+import { isFamilyStudioModel } from "@/lib/family-video-pricing";
 import { ChangeEvent, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 
@@ -44,8 +45,9 @@ export default function ReferenceInputs({
   const [uploading,setUploading]=useState(false);
   const [message,setMessage]=useState("");
   const sceneAssets=useMemo(()=>assets.filter(a=>a.scene_id===sceneId),[assets,sceneId]);
-  const enabled=modelId==="grok-imagine-1-5" || modelId==="seedance-2-5";
-  const accept=modelId==="grok-imagine-1-5"
+  const startFrameOnly=isFamilyStudioModel(modelId);
+  const enabled=startFrameOnly || modelId==="grok-imagine-1-5" || modelId==="seedance-2-5";
+  const accept=startFrameOnly ? "image/jpeg,image/png,image/webp" : modelId==="grok-imagine-1-5"
     ? "image/jpeg,image/png,image/webp,audio/mpeg,audio/wav,audio/x-wav,audio/mp4,audio/flac"
     : "image/jpeg,image/png,image/webp,video/mp4,video/quicktime,audio/mpeg,audio/wav,audio/x-wav,audio/mp4,audio/flac";
 
@@ -63,6 +65,7 @@ export default function ReferenceInputs({
     if(modelId==="grok-imagine-1-5" && type==="reference_video") { setMessage("Grok Imagine 1.5 does not accept video references."); return; }
 
     const sameType=sceneAssets.filter(a=>a.kind===type);
+    if(startFrameOnly && (type!=="reference_image" || sameType.length>=1)) { setMessage("Choose only one start-frame image for this model."); return; }
     if(modelId==="grok-imagine-1-5" && type==="reference_image" && sameType.length>=7) { setMessage("Grok supports up to 7 image references."); return; }
     if(modelId==="grok-imagine-1-5" && type==="reference_audio" && sameType.length>=3) { setMessage("Grok supports up to 3 audio references."); return; }
     if(modelId==="seedance-2-5" && type==="reference_image" && sameType.length>=30) { setMessage("Seedance 2.5 supports up to 30 image references."); return; }
@@ -113,7 +116,7 @@ export default function ReferenceInputs({
   return <div className="referencePanel">
     <div className="referenceHead">
       <b>Generation references</b>
-      <small>{modelId==="grok-imagine-1-5" ? "Grok · image + audio" : "Seedance 2.5 · image + video + audio"}</small>
+      <small>{startFrameOnly ? "One start-frame image" : modelId==="grok-imagine-1-5" ? "Grok · image + audio" : "Seedance 2.5 · image + video + audio"}</small>
     </div>
     <label className={`referenceUpload ${uploading ? "disabled" : ""}`}>
       <span>＋</span>

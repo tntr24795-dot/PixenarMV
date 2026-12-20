@@ -24,6 +24,24 @@ export function buildRunwayPayload(input: RenderInput, providerModel: string) {
   const videos=(input.references ?? []).filter(r=>r.type==="video").map(r=>({type:"video" as const,uri:r.uri}));
   const audio=(input.references ?? []).filter(r=>r.type==="audio").map(r=>({type:"audio" as const,uri:r.uri}));
 
+  // New families accept one explicit start frame, never silently discard or
+  // send unpriced video/audio references. Text mode uses the model-specific keys.
+  if (providerModel === "h3_max" || providerModel.startsWith("hailuo3") || providerModel.startsWith("happywan")) {
+    if (images.length > 1 || videos.length || audio.length) throw new Error("Only one start-frame image is supported.");
+    const image = images[0]?.uri;
+    const base = { model: providerModel, promptText, duration: input.duration, ...(image ? { promptImage: image } : {}) };
+    if (providerModel === "h3_max") return { ...base, resolution: input.resolution };
+    if (providerModel.startsWith("hailuo3")) return { ...base, ratio: input.aspectRatio === "9:16" ? "9:16" : "16:9", resolution: input.resolution };
+    if (input.resolution === "4k") return {
+      ...base, ratio: image ? "auto_4k" : input.aspectRatio === "9:16" ? "2160:3840" : "3840:2160",
+      audio: true, dynamicRange: input.model === "happywan-prime-hdr" ? "hdr" : "sdr",
+    };
+    const ratio = image ? `auto_${input.resolution}` : input.resolution === "480p"
+      ? (input.aspectRatio === "9:16" ? "480:832" : "832:480")
+      : pixelRatio(input.aspectRatio, input.resolution);
+    return { ...base, ratio, audio: true };
+  }
+
   if (input.model === "grok-imagine-1-5") {
     return {
       model: providerModel,

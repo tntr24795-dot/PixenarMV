@@ -1,3 +1,4 @@
+import { FAMILY_TIERS } from "./family-video-pricing";
 import { quoteVideo } from "./pricing";
 export type VideoModel = {
   id: string; name: string; provider: string; credits: number;
@@ -19,6 +20,17 @@ export const videoModels: VideoModel[] = [
   { id:"seedance-2-5", name:"Seedance 2.5", provider:"Runway / ByteDance", credits:20, durations:range(4,30), badge:"Cinematic · up to 30s", available:true, bestFor:"Long cinematic shots and large multimodal reference budgets", resolutions:["480p","720p","1080p"] },
 ];
 
+for (const studioId of new Set(FAMILY_TIERS.map(t => t[1]))) {
+  const tiers = FAMILY_TIERS.filter(t => t[1] === studioId);
+  const tier = tiers[0];
+  videoModels.push({
+    id: studioId, name: tier[3], provider: "Runway",
+    credits: 1, durations: range(tier[6], tier[7]), available: true,
+    badge: tier[2].startsWith("happywan") ? "Native audio · up to 30s" : "MiniMax · up to 15s",
+    bestFor: "Text or single start-frame image to video",
+    resolutions: tiers.map(t => t[4]),
+  });
+}
 for (const model of videoModels.filter(m => m.available)) model.credits = quoteVideo(model.id,model.durations[0],model.resolutions?.[0] || "720p").credits / model.durations[0];
 
 export function creditsFor(modelId:string, duration:number, resolution = "720p", references = {}) {

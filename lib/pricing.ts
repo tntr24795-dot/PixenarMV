@@ -1,5 +1,7 @@
+import { subscriptionPlans } from './plans';
+import { familyTierByStudioId, isFamilyStudioModel, familyRate, quoteFamilyCost } from './family-video-pricing';
 // Budget assumptions, not a claim about actual invoices. See pricing documentation.
-export const PRICING_VERSION = '2026-10-09-ref4';
+export const PRICING_VERSION = '2026-12-19-family1';
 export const PAYMENT_FEE_RATE = .08;
 export const PAYMENT_FIXED_USD = .30;
 export const minimumCreditValue = 79.99 / 3500;
@@ -23,7 +25,14 @@ export function quoteCost(apiCost: number) {
 }
 
 export const creditPacks = [{dollars:12.99,credits:500},{dollars:24.99,credits:1000},{dollars:59.99,credits:2500},{dollars:79.99,credits:3500}];
-export type Resolution = '480p' | '720p' | '1080p';
+export type Resolution = '480p' | '720p' | '768p' | '1080p' | '2k' | '4k';
+export const FAMILY_NET_USD_PER_CREDIT = Math.min(
+ ...Object.values(subscriptionPlans).flatMap(p => [
+   (p.monthlyPriceUsd * (1 - PAYMENT_FEE_RATE) - PAYMENT_FIXED_USD) / p.monthlyCredits,
+   (p.annualPriceUsd * (1 - PAYMENT_FEE_RATE) - PAYMENT_FIXED_USD) / (p.monthlyCredits * 12 + p.annualFirstCycleBonusCredits)
+ ]),
+ ...creditPacks.map(p => (p.dollars * (1 - PAYMENT_FEE_RATE) - PAYMENT_FIXED_USD) / p.credits)
+);
 
 export const pricing = {
  'veo-3-1-fast':{provider:'gateway',costs:{'720p':.10}},
@@ -48,6 +57,13 @@ function durationSupported(modelId:string, duration:number) {
 }
 
 export function providerApiCost(modelId:string,duration:number,resolution='720p',refs:ReferenceUsage={}) {
+ if (isFamilyStudioModel(modelId)) {
+   const tier = familyTierByStudioId(modelId, resolution);
+   if (!tier) throw new Error('Unsupported resolution.');
+   const imageCount = refs.imageCount ?? 0;
+   if (!Number.isInteger(imageCount) || imageCount < 0 || imageCount > 1 || (refs.audioCount ?? 0) !== 0 || (refs.videoSeconds ?? 0) !== 0) throw new Error('Only one start-frame image is supported.');
+   return familyRate(tier, duration, imageCount === 1);
+ }
  if(!Number.isInteger(duration) || !durationSupported(modelId, duration)) throw new Error('Unsupported duration.');
  if(modelId==='gemini-omni-flash') {
    if(resolution!=='720p') throw new Error('Unsupported resolution.');
@@ -84,6 +100,7 @@ export function providerApiCost(modelId:string,duration:number,resolution='720p'
 
 export function quoteVideo(modelId:string,duration:number,resolution='720p',refs:ReferenceUsage={}) {
  const apiCost=providerApiCost(modelId,duration,resolution,refs);
- const quote=quoteCost(apiCost);
- return {...quote,creditsPerSecond:quote.credits/duration,provider:pricing[modelId as keyof typeof pricing].provider,resolution,duration,pricingVersion:PRICING_VERSION,references:{imageCount:refs.imageCount??0,audioCount:refs.audioCount??0,videoSeconds:refs.videoSeconds??0}};
+ const family = isFamilyStudioModel(modelId);
+ const quote= family ? {version: PRICING_VERSION, ...quoteFamilyCost(apiCost,FAMILY_NET_USD_PER_CREDIT)} : quoteCost(apiCost);
+ return {...quote,creditsPerSecond:quote.credits/duration,provider:family ? 'runway' : pricing[modelId as keyof typeof pricing].provider,resolution,duration,pricingVersion:PRICING_VERSION,references:{imageCount:refs.imageCount??0,audioCount:refs.audioCount??0,videoSeconds:refs.videoSeconds??0}};
 }

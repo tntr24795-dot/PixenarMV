@@ -1,6 +1,7 @@
 "use client";
 import { PRICING_VERSION } from "@/lib/pricing";
 import { ChangeEvent, useMemo, useState } from "react";
+import { isFamilyStudioModel } from "@/lib/family-video-pricing";
 import { creditsFor, videoModels } from "@/lib/models";
 import { createClient } from "@/lib/supabase/client";
 import { mainSiteUrl } from "@/lib/brand-links";
@@ -140,7 +141,7 @@ export default function CreateStudio({
       ? true
       : modelId === "grok-imagine-1-5"
         ? asset.kind !== "reference_video"
-        : false,
+        : isFamilyStudioModel(modelId) ? asset.kind === "reference_image" : false,
   );
   const referenceUsage = {
     imageCount: activeReferences.filter((asset) => asset.kind === "reference_image").length,
@@ -172,7 +173,7 @@ export default function CreateStudio({
     if (
       !next.resolutions?.includes(resolution) ||
       (id === "grok-imagine-1-5" && resolution === "1080p" && currentReferences.some((asset) => asset.kind === "reference_image"))
-    ) setResolution("720p");
+    ) setResolution(next.resolutions?.includes("720p") ? "720p" : next.resolutions?.[0] || "720p");
     setDuration(
       next.durations.includes(duration) ? duration : next.durations[0],
     );

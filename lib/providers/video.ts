@@ -4,6 +4,7 @@ import RunwayML from "@runwayml/sdk";
 import { gateway } from "@ai-sdk/gateway";
 import { generateText } from "ai";
 
+import { FAMILY_TIERS, isFamilyStudioModel } from "../family-video-pricing";
 import { buildRunwayPayload, type RenderInput } from "./runway-payload";
 export type { RenderInput, RenderReference } from "./runway-payload";
 
@@ -32,6 +33,7 @@ const providerModels: Record<string, string> = {
   "grok-imagine-1-5": "grok_imagine_1_5",
   "seedance-2-0": "seedance2",
   "seedance-2-5": "seedance2_5",
+  ...Object.fromEntries(FAMILY_TIERS.map(t => [t[1], t[2]])),
 };
 
 function client() {
@@ -103,9 +105,13 @@ export async function submitVideo(input: RenderInput) {
   }
   const providerModel = providerModels[input.model];
   if (!providerModel) throw new Error(`Unsupported provider model: ${input.model}`);
-  const task = await client().textToVideo.create(buildRunwayPayload(input, providerModel) as never, {
-    idempotencyKey: `pixenar-${input.generationId}`,
-  });
+  const body = buildRunwayPayload(input, providerModel);
+  const options = { idempotencyKey: `pixenar-${input.generationId}` };
+  const runway = client();
+  const imageMode = isFamilyStudioModel(input.model) && Object.hasOwn(body, "promptImage");
+  const task = imageMode
+    ? await runway.imageToVideo.create(body as never, options)
+    : await runway.textToVideo.create(body as never, options);
   return { taskId: task.id, providerStatus: "PENDING" };
 }
 
