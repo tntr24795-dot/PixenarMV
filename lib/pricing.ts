@@ -36,6 +36,7 @@ export const pricing = {
  'seedance-2-5':{provider:'runway',costs:{'480p':.20,'720p':.30,'1080p':.68}},
  'happywan':{provider:'runway',costs:{'720p':.10,'1080p':.20}},
  'kling-3-0-pro':{provider:'runway',costs:{'1080p':.17}},
+ 'kling-4-5':{provider:'runway',costs:{'1080p':.246}},
 } as const;
 
 function durationSupported(modelId:string, duration:number) {
@@ -48,6 +49,7 @@ function durationSupported(modelId:string, duration:number) {
  if (modelId === 'seedance-2-5') return duration >= 4 && duration <= 30;
  if (modelId === 'happywan') return duration >= 2 && duration <= 45;
  if (modelId === 'kling-3-0-pro') return duration >= 3 && duration <= 15;
+ if (modelId === 'kling-4-5') return duration >= 3 && duration <= 45;
  return false;
 }
 
@@ -68,9 +70,10 @@ export function providerApiCost(modelId:string,duration:number,resolution='720p'
  const imageCount=Math.max(0,Math.floor(refs.imageCount ?? 0));
  const audioCount=Math.max(0,Math.floor(refs.audioCount ?? 0));
  const videoSeconds=Math.max(0,Number(refs.videoSeconds ?? 0));
- let apiCost=perSecond*duration;
+ // Kling 4.5 is billed by the provider in whole Runway credits (USD cents).
+ let apiCost=modelId==='kling-4-5' ? Math.ceil(perSecond*duration*100-1e-9)/100 : perSecond*duration;
 
- if ((modelId==='happywan' || modelId==='kling-3-0-pro') && (imageCount>0 || audioCount>0 || videoSeconds>0)) {
+ if ((modelId==='happywan' || modelId==='kling-3-0-pro' || modelId==='kling-4-5') && (imageCount>0 || audioCount>0 || videoSeconds>0)) {
    throw new Error('References are not enabled for this model.');
  }
 

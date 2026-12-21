@@ -11,6 +11,7 @@ const allowedModels = new Set([
   "seedance-2-5",
   "happywan",
   "kling-3-0-pro",
+  "kling-4-5",
 ]);
 
 export async function PATCH(request: Request) {
@@ -48,8 +49,8 @@ export async function PATCH(request: Request) {
           .eq("id", sceneId).eq("user_id", userId).maybeSingle();
         targetModel = scene?.model;
       }
-      if (targetModel !== "happywan") {
-        return NextResponse.json({ error: "Only HappyWan supports scenes over 30 seconds." }, { status: 400 });
+      if (targetModel !== "happywan" && targetModel !== "kling-4-5") {
+        return NextResponse.json({ error: "Only HappyWan and Kling 4.5 support scenes over 30 seconds." }, { status: 400 });
       }
     }
     values.duration_seconds = duration;

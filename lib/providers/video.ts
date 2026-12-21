@@ -44,6 +44,7 @@ const providerModels: Record<string, string> = {
   "seedance-2-5": "seedance2_5",
   "happywan": "happywan",
   "kling-3-0-pro": "kling3.0_pro",
+  "kling-4-5": "kling_4_5",
 };
 
 function client() {

@@ -9,31 +9,35 @@ type StudioInput = {
   references?: readonly unknown[];
 };
 
-// The existing lockfile predates these two model IDs. Describe the verified
+// The existing lockfile predates these model IDs. Describe the verified
 // provider payload locally rather than upgrade the shared SDK for every model.
 type NewStudioParams = {
   promptText: string;
   duration: number;
-  audio: true;
 } & (
-  { model: "happywan"; ratio: "1280:720" | "720:1280" | "1920:1080" | "1080:1920" } |
-  { model: "kling3.0_pro"; ratio: "1920:1080" | "1080:1920" }
+  { model: "happywan"; ratio: "1280:720" | "720:1280" | "1920:1080" | "1080:1920"; audio: true } |
+  { model: "kling3.0_pro"; ratio: "1920:1080" | "1080:1920"; audio: true } |
+  { model: "kling_4_5"; ratio: "1920:1080" | "1080:1920" }
 );
 
-// Both new models use Runway text-to-video and explicitly include native audio.
+// These models use Runway text-to-video with native audio (always on for Kling 4.5).
 // The server validates the same duration/resolution rules used for credit quotes.
 export function buildNewStudioVideoParams(input: StudioInput): NewStudioParams | null {
-  if (input.model !== "happywan" && input.model !== "kling-3-0-pro") return null;
+  if (input.model !== "happywan" && input.model !== "kling-3-0-pro" && input.model !== "kling-4-5") return null;
   providerApiCost(input.model, input.duration, input.resolution);
   if (input.references?.length) throw new Error("References are not enabled for this model.");
   const portrait = input.aspectRatio === "9:16";
-  const promptText = input.prompt.slice(0, input.model === "kling-3-0-pro" ? 2500 : 3500).trim();
+  const promptText = input.prompt.slice(0, input.model === "kling-3-0-pro" ? 2500 : input.model === "kling-4-5" ? 4000 : 3500).trim();
   if (promptText.length < 3) throw new Error("A scene prompt is required.");
   if (input.model === "happywan") {
     const ratio = input.resolution === "1080p"
       ? portrait ? "1080:1920" : "1920:1080"
       : portrait ? "720:1280" : "1280:720";
     return { model: "happywan", promptText, duration: input.duration, ratio, audio: true };
+  }
+  // Kling 4.5 audio is always on; omit audio and draft mode for direct 1080p generation.
+  if (input.model === "kling-4-5") {
+    return { model: "kling_4_5", promptText, duration: input.duration, ratio: portrait ? "1080:1920" : "1920:1080" };
   }
   return {
     model: "kling3.0_pro", promptText, duration: input.duration,

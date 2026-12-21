@@ -19,6 +19,7 @@ export const videoModels: VideoModel[] = [
   { id:"seedance-2-5", name:"Seedance 2.5", provider:"Runway / ByteDance", credits:20, durations:range(4,30), badge:"Cinematic · up to 30s", available:true, bestFor:"Long cinematic shots and large multimodal reference budgets", resolutions:["480p","720p","1080p"] },
   { id:"happywan", name:"HappyWan", provider:"Runway / Alibaba", credits:0, durations:range(2,45), badge:"Native audio · up to 45s", available:true, bestFor:"Long text-to-video cinematic scenes with native audio", resolutions:["720p","1080p"] },
   { id:"kling-3-0-pro", name:"Kling 3.0 Pro", provider:"Runway / Kling", credits:0, durations:range(3,15), badge:"1080p · native audio · up to 15s", available:true, bestFor:"High-resolution text-to-video cinematic scenes", resolutions:["1080p"] },
+  { id:"kling-4-5", name:"Kling 4.5", provider:"Runway / Kling", credits:0, durations:range(3,45), badge:"1080p · native audio · up to 45s", available:true, bestFor:"Long 1080p cinematic text-to-video scenes with native audio", resolutions:["1080p"] },
 ];
 
 for (const model of videoModels.filter(m => m.available)) model.credits = quoteVideo(model.id,model.durations[0],model.resolutions?.[0] || "720p").credits / model.durations[0];
