@@ -116,3 +116,20 @@ test('Studio top-up credit packs use the approved retail prices', () => {
     { dollars: 69.99, credits: 5500 },
   ]);
 });
+
+
+test('Studio model catalogue and resolutions follow the specified display order', () => {
+  assert.deepEqual(videoModels.map(m => [m.id, m.resolutions]), [
+    ['veo-3-1-fast', ['720p']],
+    ['gemini-omni-flash', ['720p']],
+    ['wan-3-0', ['480p', '720p', '1080p']],
+    ['wan-3-0-prime', ['480p', '720p', '1080p']],
+    ['runway-4-5', ['720p']],
+    ['grok-imagine-1-5', ['480p', '720p', '1080p']],
+    ['seedance-2-0', ['480p', '720p', '1080p']],
+    ['seedance-2-5', ['480p', '720p', '1080p']],
+    ['happywan', ['720p', '1080p']],
+    ['kling-3-0-pro', ['1080p']],
+    ['kling-4-5', ['1080p']],
+  ]);
+});
