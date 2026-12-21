@@ -73,7 +73,7 @@ export async function POST(request: NextRequest) {
   const resolution = String(body?.resolution ?? project?.resolution ?? "720p");
   const requestId = crypto.randomUUID();
 
-  const { data, error } = await supabase.rpc("enqueue_generation", {
+  const { data, error } = await supabase.rpc("enqueue_generation_priced", {
     p_project_id: projectId,
     p_scene_id: sceneId,
     p_model: model.id,
@@ -82,12 +82,13 @@ export async function POST(request: NextRequest) {
     p_request_id: requestId,
     p_resolution: resolution,
     p_reference_asset_ids: referenceAssetIds,
+    p_pricing_version: body.pricingVersion,
   });
 
   if (error)
     return NextResponse.json(
       { error: error.message.includes("insufficient") ? "Insufficient credits. Add credits before generating this scene." : error.message },
-      { status: error.message.includes("insufficient") ? 402 : 400 },
+      { status: error.message.includes("insufficient") ? 402 : error.message.includes("Pricing changed") ? 409 : 400 },
     );
 
   console.info("render.reserved", { generationId: data });

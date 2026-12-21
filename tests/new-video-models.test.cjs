@@ -19,6 +19,7 @@ test('HappyWan offers 720p and 1080p for every whole second from 2 to 45', () =>
     const q = quoteVideo(model.id, duration, resolution);
     assert.ok(Math.abs(q.apiCost - duration * (resolution === '1080p' ? .20 : .10)) < 1e-9);
     assert.ok(q.contributionMargin >= .625);
+    assert.equal(q.credits, duration * (resolution === '720p' ? 20 : 40));
     for (const aspectRatio of ['9:16', '16:9']) {
       const p = buildNewStudioVideoParams({model:model.id, prompt:'A cinematic scene', duration, resolution, aspectRatio});
       assert.equal(p.model,'happywan'); assert.equal(p.duration,duration);
@@ -35,6 +36,7 @@ test('Kling 3.0 Pro is 1080p only, 3–15s, with billed native audio', () => {
     const q = quoteVideo(model.id, duration, '1080p');
     assert.ok(Math.abs(q.apiCost-duration*.17)<1e-9);
     assert.ok(q.contributionMargin>=.625);
+    assert.equal(q.credits,duration*30);
     for (const aspectRatio of ['9:16','16:9']) {
       const p=buildNewStudioVideoParams({model:model.id,prompt:'A cinematic scene',duration,resolution:'1080p',aspectRatio});
       assert.equal(p.model,'kling3.0_pro'); assert.equal(p.duration,duration); assert.equal(p.audio,true);
@@ -68,6 +70,7 @@ test('Kling 4.5 offers direct 1080p with native audio for 3–45s at rounded pro
   for (const duration of model.durations) {
     const q = quoteVideo(model.id, duration, '1080p');
     assert.equal(q.apiCost, Math.ceil(246*duration/10)/100);
+    assert.equal(q.credits,duration*40);
     assert.ok(q.contributionMargin >= .625);
     for (const aspectRatio of ['9:16','16:9']) {
       assert.deepEqual(buildNewStudioVideoParams({ model: model.id, duration, resolution: '1080p', aspectRatio, prompt: 'A cinematic scene' }),
@@ -80,5 +83,24 @@ test('Kling 4.5 offers direct 1080p with native audio for 3–45s at rounded pro
   }
   assert.throws(()=>quoteVideo(model.id,45,'1080p',{imageCount:1}));
   assert.throws(()=>buildNewStudioVideoParams({model:model.id,duration:45,resolution:'1080p',prompt:'A cinematic scene',aspectRatio:'16:9',references:[{}]}));
-  assert.equal(quoteVideo('kling-3-0-pro',15,'1080p').credits,393);
+  assert.equal(quoteVideo('kling-3-0-pro',15,'1080p').credits,450);
+});
+
+test('Studio plan prices, monthly allowances and existing annual benefits', () => {
+  const { subscriptionPlans, annualSavingsUsd, annualCreditTotal } = require('../lib/plans.ts');
+  for (const [name,monthly,annual,credits,bonus,savings] of [
+    ['starter',49,499,3000,300,89],
+    ['premium',79,799,5000,600,149],
+    ['pro',119,1299,7000,900,129],
+  ]) {
+    const p=subscriptionPlans[name];
+    assert.equal(p.monthlyPriceUsd,monthly);
+    assert.equal(p.annualPriceUsd,annual);
+    assert.equal(p.monthlyCredits,credits);
+    assert.equal(p.annualFirstCycleBonusCredits,bonus);
+    assert.equal(p.monthlyRollover,false);
+    assert.equal(p.annualRollover,true);
+    assert.equal(annualSavingsUsd(name),savings);
+    assert.equal(annualCreditTotal(name),credits*12+bonus);
+  }
 });
