@@ -24,7 +24,7 @@ export function quoteCost(apiCost: number, fixedCredits?: number) {
   return { version: PRICING_VERSION, credits, apiCost, costBudget, netRevenue, contributionMargin, grossMargin: contributionMargin };
 }
 
-export const creditPacks = [{dollars:12.99,credits:500},{dollars:20.99,credits:1000},{dollars:50.99,credits:2500},{dollars:70.99,credits:3500}];
+export const creditPacks = [{dollars:8.99,credits:500},{dollars:15.99,credits:1000},{dollars:34.99,credits:2500},{dollars:52.99,credits:4000},{dollars:69.99,credits:5500}];
 export type Resolution = '480p' | '720p' | '1080p';
 
 export const pricing = {
