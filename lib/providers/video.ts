@@ -172,8 +172,8 @@ export async function submitVideo(input: RenderInput) {
   }
   const providerModel = providerModels[input.model];
   if (!providerModel) throw new Error(`Unsupported provider model: ${input.model}`);
-  const params = buildNewStudioVideoParams(input) ?? (runwayParams(input, providerModel) as never);
-  const task = await client().textToVideo.create(params, {
+  const params = buildNewStudioVideoParams(input) ?? runwayParams(input, providerModel);
+  const task = await client().textToVideo.create(params as never, {
     idempotencyKey: `pixenar-${input.generationId}`,
   });
   return { taskId: task.id, providerStatus: "PENDING" };
