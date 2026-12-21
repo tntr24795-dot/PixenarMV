@@ -109,9 +109,10 @@ test('Studio plan prices, monthly allowances and existing annual benefits', () =
 test('Studio top-up credit packs use the approved retail prices', () => {
   const { creditPacks } = require('../lib/pricing.ts');
   assert.deepEqual(creditPacks, [
-    { dollars: 12.99, credits: 500 },
-    { dollars: 20.99, credits: 1000 },
-    { dollars: 50.99, credits: 2500 },
-    { dollars: 70.99, credits: 3500 },
+    { dollars: 8.99, credits: 500 },
+    { dollars: 15.99, credits: 1000 },
+    { dollars: 34.99, credits: 2500 },
+    { dollars: 52.99, credits: 4000 },
+    { dollars: 69.99, credits: 5500 },
   ]);
 });
