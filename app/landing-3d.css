@@ -379,3 +379,40 @@
   .heroReelTitle { text-align: left; }
   .heroReelTitle span { max-width: 175px; }
 }
+
+/* Fixed eight-second Hero reel. The full-opacity outgoing video remains
+   under the preloaded incoming layer until its 1.5-second fade completes. */
+.heroCinema .heroFilmStack {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  overflow: hidden;
+  pointer-events: none;
+}
+.heroCinema .heroFilmLayer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #101112;
+  opacity: 0;
+  pointer-events: none;
+}
+.heroCinema .heroFilmLayer[data-stage="active"] { z-index: 0; }
+.heroCinema .heroFilmLayer[data-stage="standby"] { z-index: 1; transition: opacity 1500ms linear; }
+.heroCinema .heroFilmLayer[data-visible="true"] { opacity: 1; }
+.heroCinema .heroFilmBackdrop, .heroCinema .heroFilmSharp {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-position: center;
+}
+.heroCinema .heroFilmBackdrop {
+  object-fit: cover;
+  filter: blur(20px) brightness(.5);
+  opacity: .4;
+  transform: scale(1.08);
+}
+.heroCinema .heroFilmSharp { object-fit: contain; }
+.heroCinema .heroReelShade { z-index: 1; pointer-events: none; }
