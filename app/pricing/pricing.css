@@ -21,8 +21,8 @@
 .pricingPage { background: var(--bg); color: var(--text); }
 .pricingNav { border-color: var(--line); background: #101112f2; }
 .pricingNav a { color: var(--muted); }
-.pricingHero { max-width: 1380px; margin: 0 auto; text-align: left; padding-inline: clamp(22px,5vw,70px); padding-top: clamp(60px,8vw,110px); }
-.pricingHero h1 { font-size: clamp(48px,7vw,92px); font-weight: 650; line-height: .99; letter-spacing: -.055em; }
+.pricingHero { max-width: 1380px; margin: 0 auto; text-align: left; padding-inline: clamp(22px,5vw,70px); padding-block: clamp(40px,5vw,70px) 16px; }
+.pricingHero h1 { font-size: clamp(42px,6vw,72px); font-weight: 650; line-height: .99; letter-spacing: -.055em; }
 .pricingHero > p, .planCard header small, .creditCard > small, .creditIntro small { font-family: var(--technical-font); color: var(--brand-accent); font-weight: 500; }
 .pricingHero > span { color: var(--muted); margin: 0; }
 .pricingTabs { justify-content: flex-start; padding-bottom: 20px; border-bottom: 1px solid var(--line); }
@@ -37,3 +37,7 @@
 .planButton.primary { background: var(--brand-accent); color: var(--brand-ink); border: 1px solid var(--brand-accent); }
 .annualCallout { border-radius: 2px; }
 .pricingHelp article { border-color: var(--line); }
+
+.pricingExperience { padding-top: 16px; }
+.pricingExperience > p.billingNote { display: block; text-align: left; line-height: 1.6; }
+.pricingPage > p a, .pricingExperience > p.billingNote a { color: var(--brand-accent); }
