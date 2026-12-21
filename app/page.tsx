@@ -104,63 +104,31 @@ export default async function Home() {
           Create
         </Link>
       </nav>
-      <section className="hero">
-        <div className="heroGlow" />
-        <p className="landingKicker">AI FILM · DRAMA · MUSIC · VIDEO CREATION STUDIO</p>
-        <h1>
-          Turn every story
-          <br />
-          into <span>cinema.</span>
-        </h1>
-        <p className="heroCopy">
-          Start with a story, song or concept. Pixenar Studio builds the script, cast, scenes and production flow—then gives you control before the final render.
-        </p>
-        <div className="heroActions">
-          <Link className="landingPrimary" href="/create?mode=music-video">
-            Create a Music Video <span>›</span>
-          </Link>
-          <Link className="landingSecondary" href="/create?mode=film">
-            Create a Short Film <span>›</span>
-          </Link>
-        </div>
-        <div className="trust">
-          <span>✓ Full-song workflow</span>
-          <span>✓ Character continuity</span>
-          <span>✓ Multi-model control</span>
-          <span>✓ 16:9 + 9:16</span>
-        </div>
-        <div className="productWindow">
-          <div className="windowBar">
-            <i />
-            <i />
-            <i />
-            <span>42 / 48 ready</span>
+      <section className="hero heroCinema">
+        <HeroShowcasePreview items={showcaseItems} />
+        <div className="heroCinemaContent">
+          <p className="landingKicker">AI FILM · DRAMA · MUSIC · VIDEO CREATION STUDIO</p>
+          <h1>
+            Turn every story
+            <br />
+            into <span>cinema.</span>
+          </h1>
+          <p className="heroCopy">
+            Start with a story, song or concept. Pixenar Studio builds the script, cast, scenes and production flow—then gives you control before the final render.
+          </p>
+          <div className="heroActions">
+            <Link className="landingPrimary" href="/create?mode=music-video">
+              Create a Music Video <span>›</span>
+            </Link>
+            <Link className="landingSecondary" href="/create?mode=film">
+              Create a Short Film <span>›</span>
+            </Link>
           </div>
-          <div className="windowBody">
-            <aside>
-              <b>Storyboard</b>
-              {[1, 2, 3, 4].map((n) => (
-                <div
-                  className={n === 2 ? "miniScene active" : "miniScene"}
-                  key={n}
-                >
-                  <span>{n}</span>
-                  <small>
-                    Scene {n}
-                    <br />
-                    {n === 2 ? "Generating" : "Ready"}
-                  </small>
-                </div>
-              ))}
-            </aside>
-            <HeroShowcasePreview items={showcaseItems} />
-            <div className="windowInspector">
-              <small>MODEL</small>
-              <b>Auto Director</b>
-              <small>CHARACTER LOCK</small>
-              <b>2 references</b>
-              <button>Generate scene</button>
-            </div>
+          <div className="trust">
+            <span>✓ Full-song workflow</span>
+            <span>✓ Character continuity</span>
+            <span>✓ Multi-model control</span>
+            <span>✓ 16:9 + 9:16</span>
           </div>
         </div>
       </section>
@@ -348,3 +316,4 @@ export default async function Home() {
     </main>
   );
 }
+
