@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { mainSiteUrl } from "@/lib/brand-links";
+import { videoModels } from "@/lib/models";
 import { showcaseTemplates } from "@/lib/showcase";
 import ShowcaseCarousel from "@/components/showcase-carousel";
 import HeroShowcasePreview from "@/components/hero-showcase-preview";
@@ -37,18 +38,13 @@ const workflow = [
     meta: "16:9 · 9:16 · 720P · 1080P",
   },
 ];
-const modelNames = [
-  "Veo 3.1 Fast",
-  "WAN 3.0",
-  "Gemini Omni Flash",
-  "Runway 4.5",
-  "Grok Imagine Video 1.5",
-  "Seedance 2.0",
-  "Seedance 2.5",
-  "HappyWan",
-  "Kling 3.0 Pro",
-  "Kling 4.5",
-];
+const modelCloudDetails: Record<string, string> = {
+  "seedance-2-0": "UP TO 15S",
+  "seedance-2-5": "UP TO 30S",
+  "happywan": "UP TO 45S",
+  "kling-3-0-pro": "1080P · UP TO 15S",
+  "kling-4-5": "1080P · UP TO 45S",
+};
 
 export default async function Home() {
   const supabase = await createClient();
@@ -272,10 +268,10 @@ export default async function Home() {
           </p>
         </div>
         <div className="modelCloud">
-          {modelNames.map((name, n) => (
-            <span key={name} className={n === 5 ? "featured" : ""}>
-              {name}
-              {n === 5 ? <small>UP TO 15S</small> : n === 6 ? <small>UP TO 30S</small> : n === 7 ? <small>UP TO 45S</small> : n === 8 ? <small>1080P · UP TO 15S</small> : n === 9 ? <small>1080P · UP TO 45S</small> : null}
+          {videoModels.map((model) => (
+            <span key={model.id} className={model.id === "seedance-2-0" ? "featured" : ""}>
+              {model.id === "wan-3-0" ? "WAN 3.0" : model.name}
+              {modelCloudDetails[model.id] ? <small>{modelCloudDetails[model.id]}</small> : null}
             </span>
           ))}
         </div>
