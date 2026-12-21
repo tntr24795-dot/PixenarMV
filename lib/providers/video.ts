@@ -3,6 +3,7 @@ import { inspectWan } from "./wan";
 import RunwayML from "@runwayml/sdk";
 import { gateway } from "@ai-sdk/gateway";
 import { generateText } from "ai";
+import { buildNewStudioVideoParams } from "./studio-video-params";
 
 export type RenderReference = { uri: string; type: "image" | "video" | "audio" };
 
@@ -41,6 +42,8 @@ const providerModels: Record<string, string> = {
   "grok-imagine-1-5": "grok_imagine_1_5",
   "seedance-2-0": "seedance2",
   "seedance-2-5": "seedance2_5",
+  "happywan": "happywan",
+  "kling-3-0-pro": "kling3.0_pro",
 };
 
 function client() {
@@ -169,7 +172,8 @@ export async function submitVideo(input: RenderInput) {
   }
   const providerModel = providerModels[input.model];
   if (!providerModel) throw new Error(`Unsupported provider model: ${input.model}`);
-  const task = await client().textToVideo.create(runwayParams(input, providerModel) as never, {
+  const params = buildNewStudioVideoParams(input) ?? runwayParams(input, providerModel);
+  const task = await client().textToVideo.create(params as never, {
     idempotencyKey: `pixenar-${input.generationId}`,
   });
   return { taskId: task.id, providerStatus: "PENDING" };

@@ -9,6 +9,8 @@ const allowedModels = new Set([
   "runway-4-5",
   "seedance-2-0",
   "seedance-2-5",
+  "happywan",
+  "kling-3-0-pro",
 ]);
 
 export async function PATCH(request: Request) {
@@ -36,8 +38,19 @@ export async function PATCH(request: Request) {
   }
   if (body?.durationSeconds !== undefined) {
     const duration = Number(body.durationSeconds);
-    if (!Number.isFinite(duration) || duration < 2 || duration > 30) {
-      return NextResponse.json({ error: "Scene duration must be between 2 and 30 seconds." }, { status: 400 });
+    if (!Number.isInteger(duration) || duration < 2 || duration > 45) {
+      return NextResponse.json({ error: "Scene duration must be between 2 and 45 seconds." }, { status: 400 });
+    }
+    if (duration > 30) {
+      let targetModel = values.model;
+      if (targetModel === undefined) {
+        const { data: scene } = await supabase.from("scenes").select("model")
+          .eq("id", sceneId).eq("user_id", userId).maybeSingle();
+        targetModel = scene?.model;
+      }
+      if (targetModel !== "happywan") {
+        return NextResponse.json({ error: "Only HappyWan supports scenes over 30 seconds." }, { status: 400 });
+      }
     }
     values.duration_seconds = duration;
   }
