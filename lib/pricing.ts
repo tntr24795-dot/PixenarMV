@@ -1,5 +1,5 @@
 // Budget assumptions, not a claim about actual invoices. See pricing documentation.
-export const PRICING_VERSION = '2026-10-09-ref4';
+export const PRICING_VERSION = '2026-12-21-studio-fixed1';
 export const PAYMENT_FEE_RATE = .08;
 export const PAYMENT_FIXED_USD = .30;
 export const minimumCreditValue = 79.99 / 3500;
@@ -12,10 +12,10 @@ export type ReferenceUsage = {
   videoSeconds?: number;
 };
 
-export function quoteCost(apiCost: number) {
+export function quoteCost(apiCost: number, fixedCredits?: number) {
   if (!Number.isFinite(apiCost) || apiCost <= 0) throw new Error('Verified positive cost required');
   const costBudget = apiCost * 1.20 + .02;
-  const credits = Math.ceil(costBudget / (NET_USD_PER_CREDIT * (1 - TARGET_MARGIN)) - 1e-9);
+  const credits = fixedCredits ?? Math.ceil(costBudget / (NET_USD_PER_CREDIT * (1 - TARGET_MARGIN)) - 1e-9);
   const netRevenue = credits * NET_USD_PER_CREDIT;
   const contributionMargin = 1 - costBudget / netRevenue;
   if (contributionMargin < .60) throw new Error('Minimum margin not met');
@@ -95,6 +95,9 @@ export function providerApiCost(modelId:string,duration:number,resolution='720p'
 
 export function quoteVideo(modelId:string,duration:number,resolution='720p',refs:ReferenceUsage={}) {
  const apiCost=providerApiCost(modelId,duration,resolution,refs);
- const quote=quoteCost(apiCost);
+ // Studio retail rates fixed by the plan owner. Existing models retain calculated pricing.
+ const fixedRate=modelId==='happywan' ? (resolution==='720p' ? 20 : 40)
+   : modelId==='kling-3-0-pro' ? 30 : modelId==='kling-4-5' ? 40 : undefined;
+ const quote=quoteCost(apiCost,fixedRate===undefined ? undefined : fixedRate*duration);
  return {...quote,creditsPerSecond:quote.credits/duration,provider:pricing[modelId as keyof typeof pricing].provider,resolution,duration,pricingVersion:PRICING_VERSION,references:{imageCount:refs.imageCount??0,audioCount:refs.audioCount??0,videoSeconds:refs.videoSeconds??0}};
 }

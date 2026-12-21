@@ -14,7 +14,7 @@ export default function PricingSelector() {
     <div className="pricingExperience">
       <div className="pricingTabs" role="tablist" aria-label="Pricing options">
         <button className={tab==="monthly"?"active":""} onClick={()=>setTab("monthly")}>Monthly</button>
-        <button className={tab==="annual"?"active":""} onClick={()=>setTab("annual")}>Annual <span>Save up to $189</span></button>
+        <button className={tab==="annual"?"active":""} onClick={()=>setTab("annual")}>Annual <span>Save up to {"$" + Math.max(...planIds.map(annualSavingsUsd))}</span></button>
         <button className={tab==="credits"?"active":""} onClick={()=>setTab("credits")}>Buy Credits</button>
       </div>
 
@@ -100,3 +100,4 @@ export default function PricingSelector() {
     </div>
   );
 }
+
