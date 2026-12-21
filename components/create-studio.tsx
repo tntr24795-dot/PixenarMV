@@ -91,9 +91,14 @@ export default function CreateStudio({
         : "film"
       : initialMode,
   );
-  const [modelId, setModelId] = useState(initialTemplate?.modelId ?? "runway-4-5");
-  const [duration, setDuration] = useState(8);
-  const [resolution, setResolution] = useState("720p");
+  const firstScene = initialProject?.scenes[0];
+  const initialModel =
+    videoModels.find(m => m.id === (firstScene?.model ?? initialTemplate?.modelId)) ??
+    videoModels.find(m => m.id === "runway-4-5")!;
+  const initialDuration = firstScene?.duration_seconds ?? 8;
+  const [modelId, setModelId] = useState(initialModel.id);
+  const [duration, setDuration] = useState(initialModel.durations.includes(initialDuration) ? initialDuration : initialModel.durations[0]);
+  const [resolution, setResolution] = useState(initialModel.resolutions?.includes("720p") ? "720p" : initialModel.resolutions?.[0] ?? "720p");
   const [selected, setSelected] = useState(1);
   const [title, setTitle] = useState(
     initialProject?.title ?? initialTemplate?.title ?? "Untitled project",
@@ -166,16 +171,16 @@ export default function CreateStudio({
       ),
     [modelId, model, scenes, resolution],
   );
-  function chooseModel(id: string) {
+  function chooseModel(id: string, requestedDuration = duration) {
     const next = videoModels.find((m) => m.id === id)!;
     setModelId(id);
     if (
       !next.resolutions?.includes(resolution) ||
       (id === "grok-imagine-1-5" && resolution === "1080p" && currentReferences.some((asset) => asset.kind === "reference_image"))
-    ) setResolution("720p");
-    setDuration(
-      next.durations.includes(duration) ? duration : next.durations[0],
-    );
+    ) setResolution(next.resolutions?.includes("720p") ? "720p" : next.resolutions?.[0] ?? "720p");
+    const nextDuration = next.durations.includes(requestedDuration) ? requestedDuration : requestedDuration > next.durations[next.durations.length - 1] ? next.durations[next.durations.length - 1] : next.durations[0];
+    setDuration(nextDuration);
+    return nextDuration;
   }
   async function ensureProject() {
     if (projectId) return projectId;
@@ -444,14 +449,15 @@ export default function CreateStudio({
   }
 
   async function setSceneModel(nextModelId: string) {
-    chooseModel(nextModelId);
+    const nextDuration = chooseModel(nextModelId, currentScene.duration);
     setScenes((current) =>
       current.map((scene, index) =>
-        index === selected - 1 ? { ...scene, modelId: nextModelId } : scene,
+        index === selected - 1 ? { ...scene, modelId: nextModelId, duration: nextDuration } : scene,
       ),
     );
     try {
-      await patchScene({ modelId: nextModelId });
+      // Save model and normalized duration together (e.g. 45s HappyWan to 15s Kling).
+      await patchScene({ modelId: nextModelId, ...(nextDuration !== currentScene.duration ? { durationSeconds: nextDuration } : {}) });
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Unable to save scene model.");
     }
@@ -459,11 +465,10 @@ export default function CreateStudio({
 
   function selectScene(scene: Scene) {
     setSelected(scene.n);
-    setDuration(scene.duration);
     const savedModel = scene.modelId && videoModels.some((item) => item.id === scene.modelId)
       ? scene.modelId
       : modelId;
-    if (savedModel !== modelId) chooseModel(savedModel);
+    chooseModel(savedModel, scene.duration);
   }
 
   async function deleteCurrentScene() {
@@ -1039,3 +1044,4 @@ export default function CreateStudio({
     </div>
   );
 }
+

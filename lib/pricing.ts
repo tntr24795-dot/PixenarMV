@@ -34,6 +34,8 @@ export const pricing = {
  'grok-imagine-1-5':{provider:'runway',costs:{'480p':.10,'720p':.16,'1080p':.29}},
  'seedance-2-0':{provider:'runway',costs:{'480p':.36,'720p':.36,'1080p':.40}},
  'seedance-2-5':{provider:'runway',costs:{'480p':.20,'720p':.30,'1080p':.68}},
+ 'happywan':{provider:'runway',costs:{'720p':.10,'1080p':.20}},
+ 'kling-3-0-pro':{provider:'runway',costs:{'1080p':.17}},
 } as const;
 
 function durationSupported(modelId:string, duration:number) {
@@ -44,6 +46,8 @@ function durationSupported(modelId:string, duration:number) {
  if (modelId === 'grok-imagine-1-5') return duration >= 1 && duration <= 15;
  if (modelId === 'seedance-2-0') return duration >= 4 && duration <= 15;
  if (modelId === 'seedance-2-5') return duration >= 4 && duration <= 30;
+ if (modelId === 'happywan') return duration >= 2 && duration <= 45;
+ if (modelId === 'kling-3-0-pro') return duration >= 3 && duration <= 15;
  return false;
 }
 
@@ -65,6 +69,10 @@ export function providerApiCost(modelId:string,duration:number,resolution='720p'
  const audioCount=Math.max(0,Math.floor(refs.audioCount ?? 0));
  const videoSeconds=Math.max(0,Number(refs.videoSeconds ?? 0));
  let apiCost=perSecond*duration;
+
+ if ((modelId==='happywan' || modelId==='kling-3-0-pro') && (imageCount>0 || audioCount>0 || videoSeconds>0)) {
+   throw new Error('References are not enabled for this model.');
+ }
 
  if(modelId==='grok-imagine-1-5') {
    if(imageCount>7 || audioCount>3) throw new Error('Too many Grok references.');
