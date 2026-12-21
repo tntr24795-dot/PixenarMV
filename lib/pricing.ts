@@ -1,4 +1,6 @@
 // Budget assumptions, not a claim about actual invoices. See pricing documentation.
+// The generation-quote baseline below is frozen to match the database.
+// Changes to top-up selling prices must not implicitly reprice video generations.
 export const PRICING_VERSION = '2026-12-21-studio-fixed1';
 export const PAYMENT_FEE_RATE = .08;
 export const PAYMENT_FIXED_USD = .30;
@@ -22,7 +24,7 @@ export function quoteCost(apiCost: number, fixedCredits?: number) {
   return { version: PRICING_VERSION, credits, apiCost, costBudget, netRevenue, contributionMargin, grossMargin: contributionMargin };
 }
 
-export const creditPacks = [{dollars:12.99,credits:500},{dollars:24.99,credits:1000},{dollars:59.99,credits:2500},{dollars:79.99,credits:3500}];
+export const creditPacks = [{dollars:12.99,credits:500},{dollars:20.99,credits:1000},{dollars:50.99,credits:2500},{dollars:70.99,credits:3500}];
 export type Resolution = '480p' | '720p' | '1080p';
 
 export const pricing = {
