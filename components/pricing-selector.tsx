@@ -86,7 +86,6 @@ export default function PricingSelector() {
                 <small>CREDIT PACK</small>
                 <h3>{pack.credits.toLocaleString()} credits</h3>
                 <div><strong>{"$" + pack.dollars.toFixed(2)}</strong><span>one-time</span></div>
-                <p>{"$" + (pack.dollars/pack.credits).toFixed(4)} per credit</p>
                 <Link href="/login" className="planButton">Buy credits</Link>
               </article>
             ))}
