@@ -261,3 +261,121 @@
   .landing .landingNav { gap: 12px; padding-inline: 16px; }
   .landing .landingPrimary, .landing .landingSecondary { min-height: 44px; }
 }
+
+/* Full-bleed Studio hero — published showcase videos, not a simulated editor window. */
+.landing.landingWith3dBackground > .hero.heroCinema {
+  display: flex;
+  align-items: flex-end;
+  min-height: calc(100vh - 78px);
+  min-height: calc(100svh - 78px);
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: clamp(88px, 12vh, 160px) clamp(24px, 6vw, 100px) clamp(38px, 7vh, 78px);
+  background: #101112;
+  overflow: hidden;
+}
+.landing .hero.heroCinema::before { display: none; }
+.landing.landingWith3dBackground > .hero.heroCinema > .heroReel {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 75% 30%, #233d4e 0%, #12191e 45%, #101112 90%);
+}
+.heroCinema .heroReelVideo {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+.heroCinema .heroReelShade {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgba(7,9,11,.86) 0%, rgba(7,9,11,.62) 34%, rgba(7,9,11,.12) 75%, transparent 100%),
+    linear-gradient(0deg, rgba(7,9,11,.86) 0%, rgba(7,9,11,.12) 42%, transparent 76%);
+}
+.landing .hero.heroCinema > .heroCinemaContent {
+  z-index: 1;
+  width: min(100%, 910px);
+}
+.landing .hero.heroCinema .landingKicker { margin-bottom: 18px; color: #b6e2ff; }
+.landing .hero.heroCinema h1 {
+  color: #fff;
+  font-size: clamp(60px, 7.1vw, 110px);
+  line-height: .98;
+  text-shadow: 0 3px 32px #0007 !important;
+}
+.landing .hero.heroCinema .heroCopy {
+  color: #e6e7e9;
+  max-width: 625px;
+  margin: 20px 0 26px;
+  text-shadow: 0 1px 12px #0009;
+}
+.landing .hero.heroCinema .trust {
+  color: #e0e2e5;
+  margin: 26px 0 0;
+  max-width: 650px;
+  text-shadow: 0 1px 10px #000;
+}
+.landing .hero.heroCinema .landingSecondary {
+  background: #0b1016b8;
+  border-color: #ffffff70;
+  backdrop-filter: blur(8px);
+}
+.heroReelControls {
+  position: absolute;
+  z-index: 2;
+  right: clamp(24px, 6vw, 100px);
+  bottom: clamp(38px, 7vh, 78px);
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  pointer-events: auto;
+  color: #fff;
+}
+.heroReelTitle { display: grid; gap: 4px; text-align: right; text-shadow: 0 2px 10px #000; }
+.heroReelTitle small { color: #d2e8f9; font: 500 10px var(--technical-font); letter-spacing: .12em; }
+.heroReelTitle span { font-size: 13px; font-weight: 600; max-width: 210px; }
+.heroReelButtons { display: flex; gap: 4px; }
+.heroReelButtons button {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid #ffffff6b;
+  border-radius: 2px;
+  background: #101112bf;
+  color: #fff;
+  font: 600 20px/1 system-ui, sans-serif;
+  cursor: pointer;
+}
+.heroReelButtons button:hover { border-color: var(--brand-accent); color: var(--brand-accent); }
+.heroReelButtons button:focus-visible { outline: 2px solid var(--brand-accent); outline-offset: 3px; }
+@media(max-width: 1280px) {
+  .landing.landingWith3dBackground > .hero.heroCinema { padding-bottom: 112px; }
+  .heroReelControls { bottom: 24px; }
+}
+@media(max-width: 700px) {
+  .landing.landingWith3dBackground > .hero.heroCinema {
+    min-height: calc(100svh - 116px);
+    padding: 92px 22px 104px;
+  }
+  .landing .hero.heroCinema h1 { font-size: clamp(46px, 11vw, 70px); }
+  .heroCinema .heroReelShade {
+    background: linear-gradient(0deg, #07090bed 0%, #07090bbd 42%, #07090b25 82%, transparent 100%);
+  }
+  .landing .hero.heroCinema .heroCopy { margin: 16px 0 22px; font-size: 15px; }
+  .landing .hero.heroCinema .heroActions { width: 100%; max-width: 420px; }
+  .landing .hero.heroCinema .heroActions > a { min-width: 0; }
+  .landing .hero.heroCinema .trust { margin-top: 20px; }
+  .heroReelControls { left: 22px; right: 22px; bottom: 23px; justify-content: space-between; gap: 8px; }
+  .heroReelTitle { text-align: left; }
+  .heroReelTitle span { max-width: 175px; }
+}
