@@ -60,3 +60,25 @@ test('Invalid durations, resolutions and unpriced references fail before submiss
 test('Kling text prompt stays within the provider limit', () => {
   assert.equal(buildNewStudioVideoParams({model:'kling-3-0-pro',duration:15,resolution:'1080p',prompt:'x'.repeat(4000),aspectRatio:'16:9'}).promptText.length,2500);
 });
+
+test('Kling 4.5 offers direct 1080p with native audio for 3–45s at rounded provider cost', () => {
+  const model = videoModels.find(x => x.id === 'kling-4-5');
+  assert.deepEqual(model.resolutions, ['1080p']);
+  assert.deepEqual(model.durations, Array.from({length:43}, (_,i)=>i+3));
+  for (const duration of model.durations) {
+    const q = quoteVideo(model.id, duration, '1080p');
+    assert.equal(q.apiCost, Math.ceil(246*duration/10)/100);
+    assert.ok(q.contributionMargin >= .625);
+    for (const aspectRatio of ['9:16','16:9']) {
+      assert.deepEqual(buildNewStudioVideoParams({ model: model.id, duration, resolution: '1080p', aspectRatio, prompt: 'A cinematic scene' }),
+        {model:'kling_4_5', duration, promptText:'A cinematic scene', ratio:aspectRatio==='9:16'?'1080:1920':'1920:1080'});
+    }
+  }
+  for (const [duration,resolution] of [[2,'1080p'],[46,'1080p'],[45,'720p'],[45,'480p'],[3.5,'1080p']]) {
+    assert.throws(()=>quoteVideo(model.id,duration,resolution));
+    assert.throws(()=>buildNewStudioVideoParams({model:model.id,duration,resolution,prompt:'A cinematic scene',aspectRatio:'16:9'}));
+  }
+  assert.throws(()=>quoteVideo(model.id,45,'1080p',{imageCount:1}));
+  assert.throws(()=>buildNewStudioVideoParams({model:model.id,duration:45,resolution:'1080p',prompt:'A cinematic scene',aspectRatio:'16:9',references:[{}]}));
+  assert.equal(quoteVideo('kling-3-0-pro',15,'1080p').credits,393);
+});

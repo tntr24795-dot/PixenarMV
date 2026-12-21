@@ -47,6 +47,7 @@ const modelNames = [
   "Seedance 2.5",
   "HappyWan",
   "Kling 3.0 Pro",
+  "Kling 4.5",
 ];
 
 export default async function Home() {
@@ -274,7 +275,7 @@ export default async function Home() {
           {modelNames.map((name, n) => (
             <span key={name} className={n === 5 ? "featured" : ""}>
               {name}
-              {n === 5 ? <small>UP TO 15S</small> : n === 6 ? <small>UP TO 30S</small> : n === 7 ? <small>UP TO 45S</small> : n === 8 ? <small>1080P · UP TO 15S</small> : null}
+              {n === 5 ? <small>UP TO 15S</small> : n === 6 ? <small>UP TO 30S</small> : n === 7 ? <small>UP TO 45S</small> : n === 8 ? <small>1080P · UP TO 15S</small> : n === 9 ? <small>1080P · UP TO 45S</small> : null}
             </span>
           ))}
         </div>
