@@ -17,3 +17,7 @@
 .showcaseAdminPreview.empty{display:grid;place-items:center;color:#6f7889;font-size:12px}
 .showcaseAdminItemInfo{min-width:0;flex:1}
 @media(max-width:760px){.showcaseAdminPreview{width:100%}.showcaseAdminHeaderActions,.showcaseAdminFormActions{align-items:stretch;flex-direction:column}.showcaseAdminHeaderActions>*{width:100%}}
+
+
+.showcaseAdminForm, .showcaseAdminList article { background: var(--panel); border-color: var(--line); border-radius: 2px; }
+.showcaseAdmin input, .showcaseAdmin select, .showcaseAdmin textarea { background: #111213; border-color: var(--line); color: var(--text); border-radius: 2px; }

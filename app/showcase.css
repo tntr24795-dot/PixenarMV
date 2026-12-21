@@ -59,3 +59,11 @@
 .theme-commercial .visualScene{background:radial-gradient(circle at 50% 38%,#c6d8ef55,transparent 26%),linear-gradient(145deg,#111928,#06090f)}
 .theme-sci-fi .visualScene{background:linear-gradient(160deg,#0b0f19,#1a0f2d 45%,#052b3b);box-shadow:inset 0 0 80px #00b7ff20}
 .showcaseMediaStatus{margin-top:8px!important;color:#70bde8!important;font-size:10px!important}
+
+
+.landing.landingWith3dBackground .showcaseSection .showcaseCard { border: 1px solid var(--line); background: var(--panel)!important; border-radius: 2px; box-shadow: none; backdrop-filter: none; }
+.showcaseHead h2 { font-weight: 650; letter-spacing: -.05em; }
+.showcaseCard:hover { border-color: var(--brand-accent); }
+.showcaseMeta { background: var(--panel); color: var(--text); }
+.showcaseDialog { background: var(--panel); border-color: var(--line); border-radius: 2px; box-shadow: none; }
+.showcaseClose, .showcasePlay, .showcaseActions a, .showcasePromptPreview { border-radius: 2px; }
