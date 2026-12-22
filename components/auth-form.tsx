@@ -104,6 +104,7 @@ export default function AuthForm() {
         By continuing, you confirm that uploaded media is yours or licensed for
         use.
       </small>
+      <a className="authHomeLink" href="/support">Help &amp; support</a>
       <a className="authHomeLink" href={mainSiteUrl}>
         ← Back to Pixenar Studio main website
       </a>

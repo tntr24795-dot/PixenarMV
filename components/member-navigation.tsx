@@ -1,3 +1,4 @@
+import HelpButton, { PricingButton } from "@/components/support-panel";
 import Link from "next/link";
 
 export default function MemberNavigation({ active = "showcase", role = "user", credits }: { active?: "showcase" | "characters" | "create"; role?: "user" | "admin"; credits?: number }) {
@@ -15,8 +16,8 @@ export default function MemberNavigation({ active = "showcase", role = "user", c
         </nav>
         <div className="memberTopActions">
           <span className="memberCredits">◉ <b>{credits?.toLocaleString() ?? "0"}</b> credits</span>
-          <button type="button" aria-label="Help">?</button>
-          <button type="button" aria-label="Notifications">♢</button>
+          <HelpButton />
+          <PricingButton />
           <span className="memberAvatar">D</span>
         </div>
       </header>
