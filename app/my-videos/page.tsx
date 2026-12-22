@@ -1,3 +1,4 @@
+import HelpButton, { PricingButton } from "@/components/support-panel";
 import Link from "next/link";
 import VideoLibrary, { type VideoLibraryItem } from "@/components/video-library";
 import SignOutButton from "@/components/sign-out-button";
@@ -27,7 +28,7 @@ export default async function MyVideosPage(){
       <header className="memberTopbar">
         <Link className="memberBrand" href="/studio"><span className="memberBrandMark">P</span><span>PIXENAR <b>STUDIO</b></span></Link>
         <nav className="memberTopnav"><Link href="/create">Create</Link><Link href="/studio">Showcase</Link><Link className="active" href="/my-videos">My Videos</Link><Link href="/characters">Characters</Link><Link href="/account">Account</Link></nav>
-        <div className="memberTopActions"><span className="memberCredits">◉ <b>{(wallet?.balance??0).toLocaleString()}</b> credits</span><button>?</button><button>♢</button><span className="memberAvatar">D</span></div>
+        <div className="memberTopActions"><span className="memberCredits">◉ <b>{(wallet?.balance??0).toLocaleString()}</b> credits</span><HelpButton /><PricingButton /><span className="memberAvatar">D</span></div>
       </header>
       <aside className="memberSidebar">
         <nav><Link className="memberSide" href="/studio"><span>▣</span>Showcase</Link><Link className="memberSide" href="/create"><span>＋</span>Create</Link><Link className="memberSide" href="/characters"><span>♙</span>Characters</Link><Link className="memberSide active" href="/my-videos"><span>▤</span>My Videos</Link><Link className="memberSide" href="/account"><span>◉</span>Account</Link></nav>

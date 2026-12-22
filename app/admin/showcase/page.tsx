@@ -1,3 +1,4 @@
+import SupportInbox from "@/components/support-inbox";
 import { redirect } from "next/navigation";
 import ShowcaseAdminManager from "@/components/showcase-admin-manager";
 import { createClient } from "@/lib/supabase/server";
@@ -13,5 +14,5 @@ export default async function AdminShowcasePage() {
     .eq("user_id", userId)
     .maybeSingle();
   if (profile?.role !== "admin") redirect("/studio");
-  return <ShowcaseAdminManager />;
+  return <><SupportInbox /><ShowcaseAdminManager /></>;
 }
