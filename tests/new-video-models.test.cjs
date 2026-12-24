@@ -53,7 +53,7 @@ test('Invalid durations, resolutions and unpriced references fail before submiss
     assert.throws(()=>buildNewStudioVideoParams({model,duration,resolution,prompt:'A cinematic scene',aspectRatio:'16:9'}));
   }
   for(const model of ['kling-3-0-pro']) {
-    assert.throws(()=>quoteVideo(model,8,'1080p',{imageCount:1}));
+    assert.throws(()=>quoteVideo(model,8,'1080p',{imageCount:3}));
     assert.throws(()=>buildNewStudioVideoParams({model,duration:8,resolution:'1080p',prompt:'A cinematic scene',aspectRatio:'16:9',references:[{}]}));
   }
   assert.equal(buildNewStudioVideoParams({model:'runway-4-5',duration:8,resolution:'720p',prompt:'A cinematic scene',aspectRatio:'16:9'}),null);
@@ -82,7 +82,7 @@ test('Kling 4.5 offers direct 1080p with native audio for 3–45s at rounded pro
     assert.throws(()=>quoteVideo(model.id,duration,resolution));
     assert.throws(()=>buildNewStudioVideoParams({model:model.id,duration,resolution,prompt:'A cinematic scene',aspectRatio:'16:9'}));
   }
-  assert.throws(()=>quoteVideo(model.id,45,'1080p',{imageCount:1}));
+  assert.throws(()=>quoteVideo(model.id,45,'1080p',{imageCount:3}));
   assert.throws(()=>buildNewStudioVideoParams({model:model.id,duration:45,resolution:'1080p',prompt:'A cinematic scene',aspectRatio:'16:9',references:[{}]}));
   assert.equal(quoteVideo('kling-3-0-pro',15,'1080p').credits,450);
 });
@@ -142,4 +142,26 @@ test('HappyWan submits exactly ten images at unchanged pricing',()=>{
  const p=buildNewStudioVideoParams({model:'happywan',duration:45,resolution:'720p',prompt:'x'.repeat(22000),aspectRatio:'9:16',references});
  assert.deepEqual(p.references,references.map(r=>({uri:r.uri})));
  assert.equal(p.promptText.length,22000);assert.equal(p.ratio,'720:1280');
+});
+
+test('Kling image-to-video accepts one or two ordered frames at exactly unchanged rates',()=>{
+  const refs=[{uri:'https://example.test/start.png',type:'image'},{uri:'https://example.test/end.jpg',type:'image'}];
+  for(const [model,duration,credits,providerModel] of [['kling-3-0-pro',15,450,'kling3.0_pro'],['kling-4-5',45,1800,'kling_4_5']]){
+    const input={model,duration,resolution:'1080p',aspectRatio:'9:16',prompt:'A cinematic scene'};
+    for(const n of [1,2]){
+      assert.equal(quoteVideo(model,duration,'1080p',{imageCount:n}).credits,credits);
+      const actual=buildNewStudioVideoParams({...input,references:refs.slice(0,n)});
+      assert.equal(actual.model,providerModel);
+      assert.deepEqual(actual.promptImage,n===1?refs[0].uri:[{uri:refs[0].uri,position:'first'},{uri:refs[1].uri,position:'last'}]);
+      assert.equal(actual.ratio,model==='kling-4-5'?'auto_1080p':undefined);
+      assert.equal(actual.audio,model==='kling-3-0-pro'?true:undefined);
+    }
+    assert.throws(()=>buildNewStudioVideoParams({...input,references:[...refs,refs[0]]}));
+    assert.throws(()=>buildNewStudioVideoParams({...input,references:[{uri:refs[0].uri,type:'audio'}]}));
+    assert.throws(()=>quoteVideo(model,duration,'1080p',{audioCount:1}));
+    const {imageLimit,referenceError}=require('../lib/video-inputs.ts');
+    assert.equal(imageLimit(model,'1080p'),2);
+    assert.equal(referenceError(model,'1080p',2,0,0),'');
+    assert.notEqual(referenceError(model,'1080p',3,0,0),'');
+  }
 });
