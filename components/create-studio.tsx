@@ -139,16 +139,22 @@ export default function CreateStudio({
   const [generating, setGenerating] = useState(false);
   const submittingRender = useRef(false);
   const [availableCredits, setAvailableCredits] = useState<number | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [renderFeedback, setRenderFeedback] = useState<{ scene: number; kind: "pending" | "success" | "error"; message: string } | null>(null);
   async function refreshBalance() {
     try {
       const supabase = createClient();
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) { setAvailableCredits(null); return; }
-      const { data, error } = await supabase.from("credit_wallets").select("balance").eq("user_id", user.id).maybeSingle();
-      setAvailableCredits(error || !data ? null : Number(data.balance));
+      if (!user) { setAvailableCredits(null); setIsAdmin(false); return; }
+      const [{ data, error }, { data: profile, error: profileError }] = await Promise.all([
+        supabase.from("credit_wallets").select("balance,reserved").eq("user_id", user.id).maybeSingle(),
+        supabase.from("profiles").select("role").eq("user_id", user.id).maybeSingle(),
+      ]);
+      setIsAdmin(!profileError && profile?.role === "admin");
+      setAvailableCredits(error || !data ? null : Math.max(0, Number(data.balance) - Number(data.reserved)));
     } catch {
       setAvailableCredits(null);
+      setIsAdmin(false);
     }
   }
   useEffect(() => {
@@ -198,7 +204,7 @@ export default function CreateStudio({
     refError, ratioError, promptError: promptError || currentScene.prompt.trim().length < 3,
     configured: configuredModelIds.includes(modelId), cost: estimatedSceneCredits,
   });
-  const insufficientCredits = availableCredits !== null && estimatedSceneCredits > availableCredits;
+  const insufficientCredits = !isAdmin && availableCredits !== null && estimatedSceneCredits > availableCredits;
   const visibleRenderFeedback = renderFeedback?.scene === selected ? renderFeedback : null;
   const total = useMemo(
     () =>
@@ -663,7 +669,7 @@ export default function CreateStudio({
       setScenes(previous => previous.map(scene => scene.n === sceneNumber ? { ...scene, status: "queued", modelId, duration } : scene));
       setRenderFeedback({
         scene: sceneNumber, kind: "success",
-        message: `Scene queued successfully · ${data.credits ?? estimatedSceneCredits} credits reserved. Follow its progress in Review renders.`,
+        message: data.credits === 0 ? "Scene queued successfully · Admin: no credits reserved. Follow its progress in Review renders." : `Scene queued successfully · ${data.credits ?? estimatedSceneCredits} credits reserved. Follow its progress in Review renders.`,
       });
     } catch (error) {
       setRenderFeedback({
@@ -1089,10 +1095,10 @@ export default function CreateStudio({
           </label>
           <div className="cost">
             <span>Estimated scene cost</span>
-            <b>{estimatedSceneCredits} credits</b>
+            <b>{isAdmin ? "0 credits · Admin" : `${estimatedSceneCredits} credits`}</b>
           </div>
           <div className="sceneCreditStatus">
-            <span>Available credits: <b>{availableCredits === null ? "Checking / unavailable" : availableCredits.toLocaleString()}</b></span>
+            <span>{isAdmin ? "Admin access: " : "Available credits: "}<b>{isAdmin ? "Unlimited" : availableCredits === null ? "Checking / unavailable" : availableCredits.toLocaleString()}</b></span>
             <button type="button" onClick={() => void refreshBalance()}>Refresh</button>
           </div>
           {insufficientCredits && <div className="sceneRenderFeedback error" role="status">
@@ -1110,10 +1116,10 @@ export default function CreateStudio({
           {visibleRenderFeedback && <div className={`sceneRenderFeedback ${visibleRenderFeedback.kind}`} role={visibleRenderFeedback.kind === "error" ? "alert" : "status"} aria-live={visibleRenderFeedback.kind === "error" ? "assertive" : "polite"}>
             <p>{visibleRenderFeedback.message}</p>
             {visibleRenderFeedback.kind === "success" && <a href="/renders">Review renders</a>}
-            {visibleRenderFeedback.kind === "error" && <><a href="/renders">Review renders</a> · <a href="/pricing" target="_blank" rel="noopener noreferrer">Add credits</a></>}
+            {visibleRenderFeedback.kind === "error" && <><a href="/renders">Review renders</a>{!isAdmin && <> · <a href="/pricing" target="_blank" rel="noopener noreferrer">Add credits</a></>}</>}
           </div>}
-          <p className="total">Estimated storyboard: {total} credits</p>
-          <p className="total">Provider-billed input policy violations are charged. Confirmed refundable failures return credits; uncertain jobs await review.</p>
+          <p className="total">{isAdmin ? "Admin: no Studio credits charged for scene generation." : `Estimated storyboard: ${total} credits`}</p>
+          <p className="total">{isAdmin ? "Provider usage costs still apply to the business. Model limits and content policies remain in effect." : "Provider-billed input policy violations are charged. Confirmed refundable failures return credits; uncertain jobs await review."}</p>
           <details>
             <summary>Wan 3.0 pricing · 2–30 seconds</summary>
             <table><thead><tr><th>Model</th><th>480p</th><th>720p</th><th>1080p</th></tr></thead>

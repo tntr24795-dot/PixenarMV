@@ -7,11 +7,14 @@ import { mainSiteUrl } from "@/lib/brand-links";
 
 export default async function MyVideosPage(){
   const supabase=await createClient();
-  const [{data:wallet},{data:generations},{data:exports}]=await Promise.all([
+  const {data:{user}}=await supabase.auth.getUser();
+  const [{data:wallet},{data:generations},{data:exports},{data:profile}]=await Promise.all([
     supabase.from("credit_wallets").select("balance").maybeSingle(),
     supabase.from("generations").select("id,status,output_path,created_at,completed_at,expires_at,media_deleted_at,projects(title),scenes(title)").eq("status","succeeded").order("completed_at",{ascending:false}).limit(30),
     supabase.from("exports").select("id,status,storage_path,created_at,completed_at,expires_at,media_deleted_at,projects(title,kind)").eq("status","succeeded").order("completed_at",{ascending:false}).limit(20),
+    user ? supabase.from("profiles").select("role").eq("user_id",user.id).maybeSingle() : Promise.resolve({data:null}),
   ]);
+  const isAdmin=profile?.role==="admin";
   const sceneVideos:VideoLibraryItem[]=await Promise.all(((generations??[]) as any[]).map(async item=>{
     let signedUrl:null|string=null;
     if(item.output_path&&!item.media_deleted_at){const {data:signed}=await supabase.storage.from("generated-media").createSignedUrl(item.output_path,3600);signedUrl=signed?.signedUrl??null;}
@@ -28,7 +31,7 @@ export default async function MyVideosPage(){
       <header className="memberTopbar">
         <Link className="memberBrand" href="/studio"><span className="memberBrandMark">P</span><span>PIXENAR <b>STUDIO</b></span></Link>
         <nav className="memberTopnav"><Link href="/create">Create</Link><Link href="/studio">Showcase</Link><Link className="active" href="/my-videos">My Videos</Link><Link href="/characters">Characters</Link><Link href="/account">Account</Link></nav>
-        <div className="memberTopActions"><span className="memberCredits">◉ <b>{(wallet?.balance??0).toLocaleString()}</b> credits</span><HelpButton /><PricingButton /><span className="memberAvatar">D</span></div>
+        <div className="memberTopActions"><span className="memberCredits">◉ <b>{isAdmin?"Unlimited":(wallet?.balance??0).toLocaleString()}</b>{isAdmin?"":" credits"}</span><HelpButton /><PricingButton /><span className="memberAvatar">D</span></div>
       </header>
       <aside className="memberSidebar">
         <nav><Link className="memberSide" href="/studio"><span>▣</span>Showcase</Link><Link className="memberSide" href="/create"><span>＋</span>Create</Link><Link className="memberSide" href="/characters"><span>♙</span>Characters</Link><Link className="memberSide active" href="/my-videos"><span>▤</span>My Videos</Link><Link className="memberSide" href="/account"><span>◉</span>Account</Link></nav>

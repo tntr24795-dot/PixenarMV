@@ -15,7 +15,7 @@ export default function MemberNavigation({ active = "showcase", role = "user", c
           <Link className={active === "characters" ? "active" : undefined} href="/characters">Characters</Link><Link href="/account">Account</Link>
         </nav>
         <div className="memberTopActions">
-          <span className="memberCredits">◉ <b>{credits?.toLocaleString() ?? "0"}</b> credits</span>
+          <span className="memberCredits">◉ <b>{role === "admin" ? "Unlimited" : credits?.toLocaleString() ?? "0"}</b>{role === "admin" ? "" : " credits"}</span>
           <HelpButton />
           <PricingButton />
           <span className="memberAvatar">D</span>
