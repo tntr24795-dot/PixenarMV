@@ -54,6 +54,7 @@ function client() {
 }
 
 function pixelRatio(aspectRatio: string, resolution: string) {
+  if (aspectRatio==="1:1") return resolution==="480p"?"640:640":resolution==="1080p"?"1440:1440":"960:960";
   const portrait = aspectRatio === "9:16";
   if (resolution === "480p") return portrait ? "480:854" : "854:480";
   if (resolution === "1080p") return portrait ? "1080:1920" : "1920:1080";
@@ -61,7 +62,7 @@ function pixelRatio(aspectRatio: string, resolution: string) {
 }
 
 function runwayParams(input: RenderInput, providerModel: string) {
-  const promptText = input.prompt.slice(0, input.model === "runway-4-5" ? 1000 : 3500);
+  const promptText = input.prompt;
   const images=(input.references ?? []).filter(r=>r.type==="image").map(r=>({uri:r.uri}));
   const videos=(input.references ?? []).filter(r=>r.type==="video").map(r=>({type:"video" as const,uri:r.uri}));
   const audio=(input.references ?? []).filter(r=>r.type==="audio").map(r=>({type:"audio" as const,uri:r.uri}));
@@ -71,7 +72,7 @@ function runwayParams(input: RenderInput, providerModel: string) {
       model: providerModel,
       promptText,
       duration: input.duration,
-      ratio: input.aspectRatio === "9:16" ? "9:16" : "16:9",
+      ratio: input.aspectRatio,
       resolution: input.resolution,
       ...(images.length ? { references: images } : {}),
       ...(audio.length ? { referenceAudio: audio } : {}),
@@ -108,7 +109,7 @@ function runwayParams(input: RenderInput, providerModel: string) {
         ? portrait ? "1080:1920" : "1920:1080"
         : portrait ? "720:1280" : "1280:720";
 
-  return { model: providerModel, promptText, duration: input.duration, ratio };
+  return { model: providerModel, promptText, duration: input.duration, ratio, ...(images.length ? { references:images } : {}) };
 }
 
 export function hasVideoProviderConfiguration(model = "runway-4-5") {
@@ -129,7 +130,7 @@ export async function generateGeminiOmniVideo(input: RenderInput): Promise<Provi
     model: modelId,
     prompt:
       `Generate a ${input.duration}-second 720p ${input.aspectRatio === "9:16" ? "9:16 vertical" : "16:9 landscape"} video. ` +
-      `Return the finished video file. Scene: ${input.prompt.slice(0, 3500)}`,
+      `Return the finished video file. Scene: ${input.prompt}`,
     maxRetries: 1,
     timeout: 240000,
   });
@@ -161,7 +162,7 @@ export async function submitVideo(input: RenderInput) {
       frameImages: undefined,
       inputReferences: undefined,
       providerOptions: {},
-      prompt: input.prompt.slice(0,3500),
+      prompt: input.prompt,
       duration: input.duration,
       aspectRatio: input.aspectRatio === "9:16" ? "9:16" : "16:9",
       // Gateway uses a landscape resolution preset; aspectRatio controls orientation.
@@ -174,9 +175,10 @@ export async function submitVideo(input: RenderInput) {
   const providerModel = providerModels[input.model];
   if (!providerModel) throw new Error(`Unsupported provider model: ${input.model}`);
   const params = buildNewStudioVideoParams(input) ?? runwayParams(input, providerModel);
-  const task = await client().textToVideo.create(params as never, {
-    idempotencyKey: `pixenar-${input.generationId}`,
-  });
+  const options = {idempotencyKey: `pixenar-${input.generationId}`};
+  const task = input.model === "runway-4-5" && input.references?.length
+    ? await client().imageToVideo.create({model:providerModel,promptText:input.prompt,duration:input.duration,ratio:pixelRatio(input.aspectRatio,input.resolution),promptImage:input.references[0].uri} as never,options)
+    : await client().textToVideo.create(params as never, options);
   return { taskId: task.id, providerStatus: "PENDING" };
 }
 
