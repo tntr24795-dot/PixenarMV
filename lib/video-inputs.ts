@@ -24,3 +24,15 @@ export function referenceError(model:string, resolution:string, imageCount:numbe
   if(model==="grok-imagine-1-5" && audioCount && !imageCount) return "Grok audio references require an image reference.";
   return "";
 }
+
+// Music videos may keep a reference bank even when a model accepts fewer images.
+// Selection must be explicit if the bank does not fit: never silently drop images.
+export const MUSIC_VIDEO_IMAGE_BANK_LIMIT = 10;
+export function musicVideoImageSelection(savedIds: readonly string[], chosenIds: readonly string[] | undefined, modelLimit: number) {
+  if (chosenIds !== undefined) {
+    const ids = savedIds.filter(id => chosenIds.includes(id));
+    return { ids, needsSelection: chosenIds.length > 0 && ids.length === 0 && savedIds.length > 0 };
+  }
+  if (savedIds.length <= modelLimit) return { ids: [...savedIds], needsSelection: false };
+  return { ids: [] as string[], needsSelection: true };
+}

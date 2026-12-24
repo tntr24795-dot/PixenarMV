@@ -5,7 +5,7 @@ import { creditsFor, videoModels } from "@/lib/models";
 import { createClient } from "@/lib/supabase/client";
 import { mainSiteUrl } from "@/lib/brand-links";
 import type { ShowcaseTemplate } from "@/lib/showcase";
-import { VIDEO_ASPECTS, aspectOptions, imageLimit, promptLimit, referenceError } from "@/lib/video-inputs";
+import { VIDEO_ASPECTS, aspectOptions, imageLimit, musicVideoImageSelection, promptLimit, referenceError } from "@/lib/video-inputs";
 import ReferenceInputs, { type ReferenceAsset } from "@/components/reference-inputs";
 
 type Mode = "film" | "music-video";
@@ -138,10 +138,20 @@ export default function CreateStudio({
   const [generating, setGenerating] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [referenceAssets, setReferenceAssets] = useState<ReferenceAsset[]>(initialReferenceAssets);
+  const [musicReferenceSelection, setMusicReferenceSelection] = useState<Record<string, string[]>>({});
   const model = videoModels.find((m) => m.id === modelId)!;
   const currentScene = scenes[selected - 1] ?? scenes[0];
   const currentReferences = referenceAssets.filter((asset) => asset.scene_id === currentScene.id);
-  const activeReferences = currentReferences;
+  const musicMode = mode === "music-video";
+  const savedImageIds = currentReferences.filter(asset => asset.kind === "reference_image").map(asset => asset.id);
+  const modelImageLimit = imageLimit(modelId, resolution);
+  const musicSelection = musicVideoImageSelection(savedImageIds, currentScene.id ? musicReferenceSelection[currentScene.id] : undefined, modelImageLimit);
+  const activeReferences = musicMode
+    ? currentReferences.filter(asset => asset.kind !== "reference_image" || musicSelection.ids.includes(asset.id))
+    : currentReferences;
+  function chooseMusicReferences(ids: string[]) {
+    if (currentScene.id) setMusicReferenceSelection(previous => ({ ...previous, [currentScene.id!]: ids }));
+  }
   const [referenceUploading, setReferenceUploading] = useState(false);
   const referenceUsage = {
     imageCount: activeReferences.filter((asset) => asset.kind === "reference_image").length,
@@ -150,7 +160,15 @@ export default function CreateStudio({
       .filter((asset) => asset.kind === "reference_video")
       .reduce((sum, asset) => sum + Number(asset.duration_seconds || 0), 0),
   };
-  const refError=referenceError(modelId,resolution,referenceUsage.imageCount,referenceUsage.audioCount,activeReferences.filter(asset=>asset.kind==="reference_video").length);
+  const selectionError = musicMode && musicSelection.needsSelection
+    ? modelImageLimit > 0
+      ? `Choose up to ${modelImageLimit} saved image${modelImageLimit === 1 ? "" : "s"} to use, or choose Text only. The other images will remain saved.`
+      : "This model does not accept images. Choose a compatible model or select Text only."
+    : "";
+  const klingImageError = musicMode && ["kling-3-0-pro", "kling-4-5"].includes(modelId)
+    && activeReferences.some(asset => asset.kind === "reference_image" && !["image/jpeg", "image/png"].includes(asset.mime_type || ""))
+    ? "Choose JPG or PNG reference images for Kling." : "";
+  const refError=selectionError || klingImageError || referenceError(modelId,resolution,referenceUsage.imageCount,referenceUsage.audioCount,activeReferences.filter(asset=>asset.kind==="reference_video").length);
   const validAspects=aspectOptions(modelId,referenceUsage.imageCount);
   const ratioError=!validAspects.includes(aspectRatio);
   const promptError=currentScene.prompt.length>promptLimit(modelId);
@@ -994,6 +1012,10 @@ export default function CreateStudio({
             resolution={resolution}
             onEnsureTarget={ensureReferenceTarget}
             onBusy={setReferenceUploading}
+            musicVideoBank={musicMode}
+            selectedImageIds={musicMode ? musicSelection.ids : undefined}
+            needsImageSelection={musicMode && musicSelection.needsSelection}
+            onChooseImages={musicMode ? chooseMusicReferences : undefined}
             disabled={generating}
             assets={referenceAssets}
             onChange={(nextAssets) => {
