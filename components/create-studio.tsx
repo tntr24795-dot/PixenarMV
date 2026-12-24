@@ -1,6 +1,7 @@
 "use client";
 import { PRICING_VERSION } from "@/lib/pricing";
-import { ChangeEvent, useMemo, useState } from "react";
+import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
+import { renderBlockReason, renderRequestError } from "@/lib/render-feedback";
 import { creditsFor, videoModels } from "@/lib/models";
 import { createClient } from "@/lib/supabase/client";
 import { mainSiteUrl } from "@/lib/brand-links";
@@ -136,6 +137,26 @@ export default function CreateStudio({
       : filmScenes,
   );
   const [generating, setGenerating] = useState(false);
+  const submittingRender = useRef(false);
+  const [availableCredits, setAvailableCredits] = useState<number | null>(null);
+  const [renderFeedback, setRenderFeedback] = useState<{ scene: number; kind: "pending" | "success" | "error"; message: string } | null>(null);
+  async function refreshBalance() {
+    try {
+      const supabase = createClient();
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) { setAvailableCredits(null); return; }
+      const { data, error } = await supabase.from("credit_wallets").select("balance").eq("user_id", user.id).maybeSingle();
+      setAvailableCredits(error || !data ? null : Number(data.balance));
+    } catch {
+      setAvailableCredits(null);
+    }
+  }
+  useEffect(() => {
+    void refreshBalance();
+    const refresh = () => { void refreshBalance(); };
+    window.addEventListener("focus", refresh);
+    return () => window.removeEventListener("focus", refresh);
+  }, []);
   const [exporting, setExporting] = useState(false);
   const [referenceAssets, setReferenceAssets] = useState<ReferenceAsset[]>(initialReferenceAssets);
   const [musicReferenceSelection, setMusicReferenceSelection] = useState<Record<string, string[]>>({});
@@ -173,6 +194,12 @@ export default function CreateStudio({
   const ratioError=!validAspects.includes(aspectRatio);
   const promptError=currentScene.prompt.length>promptLimit(modelId);
   const estimatedSceneCredits = creditsFor(modelId, duration, resolution, referenceUsage);
+  const generationBlock = renderBlockReason({
+    refError, ratioError, promptError: promptError || currentScene.prompt.trim().length < 3,
+    configured: configuredModelIds.includes(modelId), cost: estimatedSceneCredits,
+  });
+  const insufficientCredits = availableCredits !== null && estimatedSceneCredits > availableCredits;
+  const visibleRenderFeedback = renderFeedback?.scene === selected ? renderFeedback : null;
   const total = useMemo(
     () =>
       scenes.reduce(
@@ -604,9 +631,15 @@ export default function CreateStudio({
       return {projectId:id, sceneId:sceneId as string};
   }
   async function generateScene() {
-    if(refError || ratioError || promptError) {setNotice(refError || (ratioError ? "Choose a supported aspect ratio." : "The prompt exceeds this model’s limit."));return;}
+    if (submittingRender.current || referenceUploading) return;
+    const sceneNumber = selected;
+    if (generationBlock) {
+      setRenderFeedback({ scene: sceneNumber, kind: "error", message: generationBlock });
+      return;
+    }
+    submittingRender.current = true;
     setGenerating(true);
-    setNotice("");
+    setRenderFeedback({ scene: sceneNumber, kind: "pending", message: "Submitting scene and checking credits…" });
     try {
       const {projectId:id,sceneId}=await ensureReferenceTarget();
       const response = await fetch("/api/render", {
@@ -624,17 +657,23 @@ export default function CreateStudio({
           aspectRatio,
         }),
       });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "Unable to queue scene.");
-      setNotice(
-        `Scene queued successfully · ${data.credits} credits reserved.`,
-      );
+      const data = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(renderRequestError(response.status, data?.error, estimatedSceneCredits));
+      if (response.status !== 202 || !data?.jobId) throw new Error("Could not confirm the render was queued. Check Review renders before trying again.");
+      setScenes(previous => previous.map(scene => scene.n === sceneNumber ? { ...scene, status: "queued", modelId, duration } : scene));
+      setRenderFeedback({
+        scene: sceneNumber, kind: "success",
+        message: `Scene queued successfully · ${data.credits ?? estimatedSceneCredits} credits reserved. Follow its progress in Review renders.`,
+      });
     } catch (error) {
-      setNotice(
-        error instanceof Error ? error.message : "Unable to queue scene.",
-      );
+      setRenderFeedback({
+        scene: sceneNumber, kind: "error",
+        message: error instanceof Error ? error.message : "Unable to queue scene. Check Review renders before trying again.",
+      });
     } finally {
+      submittingRender.current = false;
       setGenerating(false);
+      void refreshBalance();
     }
   }
   async function exportProject() {
@@ -1052,13 +1091,27 @@ export default function CreateStudio({
             <span>Estimated scene cost</span>
             <b>{estimatedSceneCredits} credits</b>
           </div>
+          <div className="sceneCreditStatus">
+            <span>Available credits: <b>{availableCredits === null ? "Checking / unavailable" : availableCredits.toLocaleString()}</b></span>
+            <button type="button" onClick={() => void refreshBalance()}>Refresh</button>
+          </div>
+          {insufficientCredits && <div className="sceneRenderFeedback error" role="status">
+            <p>Not enough credits for this scene: {estimatedSceneCredits.toLocaleString()} required, {(estimatedSceneCredits - availableCredits!).toLocaleString()} more needed.</p>
+            <a href="/pricing" target="_blank" rel="noopener noreferrer">Add credits</a> · Shorten the duration or select a lower-cost model.
+          </div>}
+          {generationBlock && <p className="sceneRenderFeedback error" role="status">{generationBlock}</p>}
           <button
             className="generate"
-            disabled={generating || referenceUploading || Boolean(refError) || ratioError || promptError || estimatedSceneCredits <= 0 || !configuredModelIds.includes(modelId)}
+            disabled={generating || referenceUploading || Boolean(generationBlock)}
             onClick={generateScene}
           >
             {generating ? "Queuing…" : "✦ Generate scene"}
           </button>
+          {visibleRenderFeedback && <div className={`sceneRenderFeedback ${visibleRenderFeedback.kind}`} role={visibleRenderFeedback.kind === "error" ? "alert" : "status"} aria-live={visibleRenderFeedback.kind === "error" ? "assertive" : "polite"}>
+            <p>{visibleRenderFeedback.message}</p>
+            {visibleRenderFeedback.kind === "success" && <a href="/renders">Review renders</a>}
+            {visibleRenderFeedback.kind === "error" && <><a href="/renders">Review renders</a> · <a href="/pricing" target="_blank" rel="noopener noreferrer">Add credits</a></>}
+          </div>}
           <p className="total">Estimated storyboard: {total} credits</p>
           <p className="total">Provider-billed input policy violations are charged. Confirmed refundable failures return credits; uncertain jobs await review.</p>
           <details>
