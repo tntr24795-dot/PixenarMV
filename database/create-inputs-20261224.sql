@@ -263,6 +263,7 @@ begin
       and project_id=p_project_id
       and user_id=v_user
       and scene_id=p_scene_id
+      and split_part(storage_path,'/',1)=v_user::text
       and kind in('reference_image','reference_video','reference_audio');
 
     if v_found_count<>v_ref_count then

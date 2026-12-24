@@ -43,6 +43,7 @@ async function submitGeneration(generation: GenerationRecord) {
     if((assets ?? []).length !== referenceIds.length) throw new Error("Reference assets are missing.");
     references = await Promise.all(referenceIds.map(async id => {
       const asset=assets!.find(a=>a.id===id)!;
+      if(!asset.storage_path.startsWith(`${generation.user_id}/`)) throw new Error("Reference asset ownership mismatch.");
       const {data:signed,error:signedError}=await admin.storage
         .from("source-media")
         .createSignedUrl(asset.storage_path,3600);
