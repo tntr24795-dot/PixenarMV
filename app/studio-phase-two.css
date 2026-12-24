@@ -37,3 +37,14 @@
 .studio .referenceHead small, .studio .referenceUpload small, .studio .referenceItem small, .studio .voiceNote { color: var(--muted); }
 .studio .referenceHead b, .studio .referenceUpload b { color: var(--text); }
 .studio .clip, .studio .clip.c2 { background: #19272f; border-color: #385564; }
+
+/* Keep critical render feedback beside the action, including on mobile. */
+.sceneCreditStatus { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:12px 0; color:var(--muted); font-size:13px; }
+.sceneCreditStatus b { color:var(--text); font-variant-numeric:tabular-nums; }
+.sceneCreditStatus button { background:transparent; border:1px solid var(--line); color:var(--brand-accent); border-radius:2px; padding:7px 10px; cursor:pointer; }
+.sceneRenderFeedback { margin:12px 0; padding:12px; border:1px solid var(--line); background:var(--panel); color:var(--text); border-radius:2px; font-size:13px; line-height:1.55; overflow-wrap:anywhere; }
+.sceneRenderFeedback p { margin:0 0 6px; }
+.sceneRenderFeedback.error { border-color:#9a4c4c; color:#ffb2b2; }
+.sceneRenderFeedback.success { border-color:#327258; color:#a3e8c8; }
+.sceneRenderFeedback.pending { border-color:var(--brand-accent); color:var(--brand-accent); }
+.sceneRenderFeedback a { color:inherit; text-decoration:underline; text-underline-offset:3px; font-weight:600; }
