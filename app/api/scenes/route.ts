@@ -7,6 +7,7 @@ const allowedModels = new Set([
   "wan-3-0-prime",
   "gemini-omni-flash",
   "runway-4-5",
+  "grok-imagine-1-5",
   "seedance-2-0",
   "seedance-2-5",
   "happywan",
@@ -30,7 +31,7 @@ export async function PATCH(request: Request) {
     if (!title) return NextResponse.json({ error: "Scene title cannot be empty." }, { status: 400 });
     values.title = title;
   }
-  if (body?.prompt !== undefined) values.prompt = String(body.prompt).trim().slice(0, 6000);
+  if (body?.prompt !== undefined) values.prompt = String(body.prompt).trim();
   if (body?.cameraDirection !== undefined) values.camera_direction = String(body.cameraDirection).trim().slice(0, 120) || null;
   if (body?.modelId !== undefined) {
     const modelId = String(body.modelId);
@@ -39,8 +40,8 @@ export async function PATCH(request: Request) {
   }
   if (body?.durationSeconds !== undefined) {
     const duration = Number(body.durationSeconds);
-    if (!Number.isInteger(duration) || duration < 2 || duration > 45) {
-      return NextResponse.json({ error: "Scene duration must be between 2 and 45 seconds." }, { status: 400 });
+    if (!Number.isInteger(duration) || duration < 1 || duration > 45) {
+      return NextResponse.json({ error: "Scene duration must be between 1 and 45 seconds." }, { status: 400 });
     }
     if (duration > 30) {
       let targetModel = values.model;

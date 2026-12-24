@@ -41,7 +41,8 @@ async function submitGeneration(generation: GenerationRecord) {
       .eq("user_id",generation.user_id);
     if(assetError) throw new Error(assetError.message);
     if((assets ?? []).length !== referenceIds.length) throw new Error("Reference assets are missing.");
-    references = await Promise.all((assets ?? []).map(async asset => {
+    references = await Promise.all(referenceIds.map(async id => {
+      const asset=assets!.find(a=>a.id===id)!;
       const {data:signed,error:signedError}=await admin.storage
         .from("source-media")
         .createSignedUrl(asset.storage_path,3600);

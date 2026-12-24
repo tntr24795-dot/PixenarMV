@@ -52,7 +52,7 @@ test('Invalid durations, resolutions and unpriced references fail before submiss
     assert.throws(()=>quoteVideo(model,duration,resolution));
     assert.throws(()=>buildNewStudioVideoParams({model,duration,resolution,prompt:'A cinematic scene',aspectRatio:'16:9'}));
   }
-  for(const model of ['happywan','kling-3-0-pro']) {
+  for(const model of ['kling-3-0-pro']) {
     assert.throws(()=>quoteVideo(model,8,'1080p',{imageCount:1}));
     assert.throws(()=>buildNewStudioVideoParams({model,duration:8,resolution:'1080p',prompt:'A cinematic scene',aspectRatio:'16:9',references:[{}]}));
   }
@@ -60,7 +60,8 @@ test('Invalid durations, resolutions and unpriced references fail before submiss
 });
 
 test('Kling text prompt stays within the provider limit', () => {
-  assert.equal(buildNewStudioVideoParams({model:'kling-3-0-pro',duration:15,resolution:'1080p',prompt:'x'.repeat(4000),aspectRatio:'16:9'}).promptText.length,2500);
+  assert.throws(()=>buildNewStudioVideoParams({model:'kling-3-0-pro',duration:15,resolution:'1080p',prompt:'x'.repeat(4000),aspectRatio:'16:9'}));
+  assert.equal(buildNewStudioVideoParams({model:'kling-4-5',duration:45,resolution:'1080p',prompt:'x'.repeat(12000),aspectRatio:'1:1'}).promptText.length,12000);
 });
 
 test('Kling 4.5 offers direct 1080p with native audio for 3–45s at rounded provider cost', () => {
@@ -132,4 +133,13 @@ test('Studio model catalogue and resolutions follow the specified display order'
     ['kling-3-0-pro', ['1080p']],
     ['kling-4-5', ['1080p']],
   ]);
+});
+
+test('HappyWan submits exactly ten images at unchanged pricing',()=>{
+ const references=Array.from({length:10},(_,i)=>({uri:`https://example.test/${i}.jpg`,type:'image'}));
+ assert.equal(quoteVideo('happywan',45,'720p',{imageCount:10}).credits,900);
+ assert.throws(()=>quoteVideo('happywan',45,'720p',{imageCount:11}));
+ const p=buildNewStudioVideoParams({model:'happywan',duration:45,resolution:'720p',prompt:'x'.repeat(22000),aspectRatio:'9:16',references});
+ assert.deepEqual(p.references,references.map(r=>({uri:r.uri})));
+ assert.equal(p.promptText.length,22000);assert.equal(p.ratio,'720:1280');
 });

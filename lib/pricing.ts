@@ -75,10 +75,11 @@ export function providerApiCost(modelId:string,duration:number,resolution='720p'
  // Kling 4.5 is billed by the provider in whole Runway credits (USD cents).
  let apiCost=modelId==='kling-4-5' ? Math.ceil(perSecond*duration*100-1e-9)/100 : perSecond*duration;
 
- if ((modelId==='happywan' || modelId==='kling-3-0-pro' || modelId==='kling-4-5') && (imageCount>0 || audioCount>0 || videoSeconds>0)) {
+ if ((modelId==='kling-3-0-pro' || modelId==='kling-4-5') && (imageCount>0 || audioCount>0 || videoSeconds>0)) {
    throw new Error('References are not enabled for this model.');
  }
 
+ if(modelId==='happywan' && (imageCount>10 || audioCount>0 || videoSeconds>0)) throw new Error('HappyWan supports up to 10 image references.');
  if(modelId==='grok-imagine-1-5') {
    if(imageCount>7 || audioCount>3) throw new Error('Too many Grok references.');
    if(audioCount>0 && imageCount===0) throw new Error('Grok audio references require an image reference.');
@@ -87,7 +88,7 @@ export function providerApiCost(modelId:string,duration:number,resolution='720p'
  }
 
  if(modelId==='seedance-2-5') {
-   if(imageCount>30 || audioCount>10 || videoSeconds>30) throw new Error('Seedance 2.5 reference limit exceeded.');
+   if(imageCount>10 || audioCount>10 || videoSeconds>30) throw new Error('Seedance 2.5 reference limit exceeded.');
    const inputRate = resolution==='480p' ? .10 : resolution==='720p' ? .15 : .34;
    apiCost = Math.max(.80, apiCost + inputRate*videoSeconds);
  }

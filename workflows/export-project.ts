@@ -126,8 +126,8 @@ async function loadExport(exportId: string): Promise<ExportBundle> {
     projectId: exportJob.project_id,
     userId: exportJob.user_id,
     audioPath: project.audio_path,
-    width: project.aspect_ratio === "9:16" ? 720 : 1280,
-    height: project.aspect_ratio === "9:16" ? 1280 : 720,
+    width: project.aspect_ratio === "1:1" ? 960 : project.aspect_ratio === "9:16" ? 720 : 1280,
+    height: project.aspect_ratio === "1:1" ? 960 : project.aspect_ratio === "9:16" ? 1280 : 720,
     dialogueAudio,
     durationSeconds:
       Number(project.duration_seconds) ||

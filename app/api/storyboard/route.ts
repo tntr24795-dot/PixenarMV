@@ -17,7 +17,7 @@ export async function POST(request: Request) {
   const style = styles.has(String(body?.style))
     ? String(body?.style)
     : "cinematic-realism";
-  const aspectRatio = body?.aspectRatio === "16:9" ? "16:9" : "9:16";
+  const aspectRatio = body?.aspectRatio === "1:1" ? "1:1" : body?.aspectRatio === "16:9" ? "16:9" : "9:16";
 
   if (!projectId || story.length < 40 || story.length > 6000)
     return NextResponse.json(

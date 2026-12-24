@@ -5,6 +5,7 @@ import { creditsFor, videoModels } from "@/lib/models";
 import { createClient } from "@/lib/supabase/client";
 import { mainSiteUrl } from "@/lib/brand-links";
 import type { ShowcaseTemplate } from "@/lib/showcase";
+import { VIDEO_ASPECTS, aspectOptions, imageLimit, promptLimit, referenceError } from "@/lib/video-inputs";
 import ReferenceInputs, { type ReferenceAsset } from "@/components/reference-inputs";
 
 type Mode = "film" | "music-video";
@@ -140,13 +141,8 @@ export default function CreateStudio({
   const model = videoModels.find((m) => m.id === modelId)!;
   const currentScene = scenes[selected - 1] ?? scenes[0];
   const currentReferences = referenceAssets.filter((asset) => asset.scene_id === currentScene.id);
-  const activeReferences = currentReferences.filter((asset) =>
-    modelId === "seedance-2-5"
-      ? true
-      : modelId === "grok-imagine-1-5"
-        ? asset.kind !== "reference_video"
-        : false,
-  );
+  const activeReferences = currentReferences;
+  const [referenceUploading, setReferenceUploading] = useState(false);
   const referenceUsage = {
     imageCount: activeReferences.filter((asset) => asset.kind === "reference_image").length,
     audioCount: activeReferences.filter((asset) => asset.kind === "reference_audio").length,
@@ -154,6 +150,10 @@ export default function CreateStudio({
       .filter((asset) => asset.kind === "reference_video")
       .reduce((sum, asset) => sum + Number(asset.duration_seconds || 0), 0),
   };
+  const refError=referenceError(modelId,resolution,referenceUsage.imageCount,referenceUsage.audioCount,activeReferences.filter(asset=>asset.kind==="reference_video").length);
+  const validAspects=aspectOptions(modelId,referenceUsage.imageCount);
+  const ratioError=!validAspects.includes(aspectRatio);
+  const promptError=currentScene.prompt.length>promptLimit(modelId);
   const estimatedSceneCredits = creditsFor(modelId, duration, resolution, referenceUsage);
   const total = useMemo(
     () =>
@@ -187,7 +187,7 @@ export default function CreateStudio({
     const response = await fetch("/api/projects", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ title, type: mode }),
+      body: JSON.stringify({ title, type: mode, aspectRatio }),
     });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "Unable to create project");
@@ -464,6 +464,7 @@ export default function CreateStudio({
   }
 
   function selectScene(scene: Scene) {
+    if(referenceUploading || generating) return;
     setSelected(scene.n);
     const savedModel = scene.modelId && videoModels.some((item) => item.id === scene.modelId)
       ? scene.modelId
@@ -551,10 +552,7 @@ export default function CreateStudio({
       .update({ title: title.trim() || "Untitled project" })
       .eq("id", projectId);
   }
-  async function generateScene() {
-    setGenerating(true);
-    setNotice("");
-    try {
+  async function ensureReferenceTarget() {
       const id = await ensureProject();
       const supabase = createClient();
       const {
@@ -585,6 +583,14 @@ export default function CreateStudio({
           ),
         );
       }
+      return {projectId:id, sceneId:sceneId as string};
+  }
+  async function generateScene() {
+    if(refError || ratioError || promptError) {setNotice(refError || (ratioError ? "Choose a supported aspect ratio." : "The prompt exceeds this model’s limit."));return;}
+    setGenerating(true);
+    setNotice("");
+    try {
+      const {projectId:id,sceneId}=await ensureReferenceTarget();
       const response = await fetch("/api/render", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -597,6 +603,7 @@ export default function CreateStudio({
           duration,
           prompt: currentScene.prompt,
           referenceAssetIds: activeReferences.map((asset) => asset.id),
+          aspectRatio,
         }),
       });
       const data = await response.json();
@@ -779,7 +786,7 @@ export default function CreateStudio({
                 Story or script
                 <textarea
                   value={story}
-                  maxLength={6000}
+
                   onChange={(event) => setStory(event.target.value)}
                   placeholder="Example: A shy office worker discovers that the anonymous notes on his desk are from the colleague he has secretly admired…"
                 />
@@ -806,6 +813,7 @@ export default function CreateStudio({
                     onChange={(event) => setAspectRatio(event.target.value)}
                   >
                     <option value="9:16">9:16 · Reels / Shorts</option>
+                    <option value="1:1">1:1 Square</option>
                     <option value="16:9">16:9 · YouTube / Film</option>
                   </select>
                 </label>
@@ -932,12 +940,14 @@ export default function CreateStudio({
               onChange={(event) => updatePrompt(event.target.value)}
               onBlur={saveScenePrompt}
             />
+            <small style={{color:promptError?"#ff9e9e":"inherit"}}>{currentScene.prompt.length.toLocaleString()} characters · model max {promptLimit(modelId).toLocaleString()}</small>
           </label>
           <div className="labelRow">
             <label>
               Video model
               <select
                 value={modelId}
+                disabled={referenceUploading || generating}
                 onChange={(e) => setSceneModel(e.target.value)}
               >
                 {videoModels.map((m) => (
@@ -949,27 +959,30 @@ export default function CreateStudio({
               </select>
             </label>
             <label>
-              Duration
-              <select
-                value={duration}
-                onChange={(e) => setSceneDuration(Number(e.target.value))}
-              >
-                {model.durations.map((d) => (
-                  <option value={d} key={d}>
-                    {d}s
-                  </option>
-                ))}
-              </select>
+              Duration · {duration}s
+              <input type="range" aria-label="Scene duration" min={0} max={model.durations.length-1} step={1} value={Math.max(0,model.durations.indexOf(duration))} disabled={generating || referenceUploading}
+                onChange={event=>{const next=model.durations[Number(event.target.value)];setDuration(next);setScenes(current=>current.map((scene,index)=>index===selected-1?{...scene,duration:next}:scene));}}
+                onBlur={()=>void setSceneDuration(duration)}
+                style={{width:"100%",accentColor:"var(--accent, #60a5fa)"}} />
+              <small style={{display:"flex",justifyContent:"space-between"}}><span>{model.durations[0]}s</span><span>{model.durations[model.durations.length-1]}s</span></small>
             </label>
           </div>
           <label>
             Resolution
-            <select value={resolution} onChange={event => setResolution(event.target.value)}>
+            <select value={resolution} disabled={referenceUploading || generating} onChange={event => setResolution(event.target.value)}>
               {(model.resolutions ?? ["720p"])
                 .filter((value) => !(modelId === "grok-imagine-1-5" && referenceUsage.imageCount > 0 && value === "1080p"))
                 .map(value => <option key={value} value={value}>{value}</option>)}
             </select>
           </label>
+          <label>
+            Aspect ratio
+            <select value={aspectRatio} onChange={async event=>{const value=event.target.value;setAspectRatio(value);if(projectId){const {error}=await createClient().from("projects").update({aspect_ratio:value}).eq("id",projectId);if(error)setNotice(error.message);}}} disabled={generating || referenceUploading}>
+            {VIDEO_ASPECTS.map(value=><option key={value} value={value} disabled={!validAspects.includes(value)}>{value} · {value==="16:9"?"Landscape":value==="9:16"?"Portrait":"Square"}</option>)}
+            </select>
+            {ratioError && <small>Choose a ratio supported by this model.</small>}
+          </label>
+          {refError && <p style={{color:"#ff9e9e",fontSize:"12px"}}>{refError}</p>}
           <div className="modelHint">
             <b>{model.badge}</b>
             <span>{model.bestFor}</span>
@@ -978,16 +991,14 @@ export default function CreateStudio({
             projectId={projectId}
             sceneId={currentScene.id}
             modelId={modelId}
+            resolution={resolution}
+            onEnsureTarget={ensureReferenceTarget}
+            onBusy={setReferenceUploading}
+            disabled={generating}
             assets={referenceAssets}
             onChange={(nextAssets) => {
               setReferenceAssets(nextAssets);
-              if (
-                modelId === "grok-imagine-1-5" &&
-                resolution === "1080p" &&
-                nextAssets.some((asset) => asset.scene_id === currentScene.id && asset.kind === "reference_image")
-              ) {
-                setResolution("720p");
-              }
+
             }}
           />
           <label>
@@ -1021,7 +1032,7 @@ export default function CreateStudio({
           </div>
           <button
             className="generate"
-            disabled={generating || estimatedSceneCredits <= 0 || !configuredModelIds.includes(modelId)}
+            disabled={generating || referenceUploading || Boolean(refError) || ratioError || promptError || estimatedSceneCredits <= 0 || !configuredModelIds.includes(modelId)}
             onClick={generateScene}
           >
             {generating ? "Queuing…" : "✦ Generate scene"}

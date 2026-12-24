@@ -1,3 +1,4 @@
+import { promptLimit, aspectOptions } from "../video-inputs";
 import { providerApiCost } from "../pricing";
 
 type StudioInput = {
@@ -6,7 +7,7 @@ type StudioInput = {
   duration: number;
   aspectRatio: string;
   resolution: string;
-  references?: readonly unknown[];
+  references?: readonly {uri:string;type:string}[];
 };
 
 // The existing lockfile predates these model IDs. Describe the verified
@@ -15,9 +16,9 @@ type NewStudioParams = {
   promptText: string;
   duration: number;
 } & (
-  { model: "happywan"; ratio: "1280:720" | "720:1280" | "1920:1080" | "1080:1920"; audio: true } |
-  { model: "kling3.0_pro"; ratio: "1920:1080" | "1080:1920"; audio: true } |
-  { model: "kling_4_5"; ratio: "1920:1080" | "1080:1920" }
+  { model: "happywan"; ratio: "1280:720" | "720:1280" | "1920:1080" | "1080:1920"; audio: true; references?: {uri:string}[] } |
+  { model: "kling3.0_pro"; ratio: "1920:1080" | "1080:1920" | "1440:1440"; audio: true } |
+  { model: "kling_4_5"; ratio: "1920:1080" | "1080:1920" | "1440:1440" }
 );
 
 // These models use Runway text-to-video with native audio (always on for Kling 4.5).
@@ -25,22 +26,24 @@ type NewStudioParams = {
 export function buildNewStudioVideoParams(input: StudioInput): NewStudioParams | null {
   if (input.model !== "happywan" && input.model !== "kling-3-0-pro" && input.model !== "kling-4-5") return null;
   providerApiCost(input.model, input.duration, input.resolution);
-  if (input.references?.length) throw new Error("References are not enabled for this model.");
+  if (input.references?.length && (input.model !== "happywan" || input.references.some(ref=>ref.type!=="image") || input.references.length>10)) throw new Error("Unsupported reference usage.");
   const portrait = input.aspectRatio === "9:16";
-  const promptText = input.prompt.slice(0, input.model === "kling-3-0-pro" ? 2500 : input.model === "kling-4-5" ? 4000 : 3500).trim();
+  const promptText = input.prompt.trim();
+  if(promptText.length>promptLimit(input.model)) throw new Error("Prompt exceeds model limit.");
+  if(!aspectOptions(input.model).includes(input.aspectRatio)) throw new Error("Unsupported aspect ratio.");
   if (promptText.length < 3) throw new Error("A scene prompt is required.");
   if (input.model === "happywan") {
     const ratio = input.resolution === "1080p"
       ? portrait ? "1080:1920" : "1920:1080"
       : portrait ? "720:1280" : "1280:720";
-    return { model: "happywan", promptText, duration: input.duration, ratio, audio: true };
+    return { model: "happywan", promptText, duration: input.duration, ratio, audio: true, ...(input.references?.length ? {references:input.references.map(ref=>({uri:ref.uri}))}: {}) };
   }
   // Kling 4.5 audio is always on; omit audio and draft mode for direct 1080p generation.
   if (input.model === "kling-4-5") {
-    return { model: "kling_4_5", promptText, duration: input.duration, ratio: portrait ? "1080:1920" : "1920:1080" };
+    return { model: "kling_4_5", promptText, duration: input.duration, ratio: input.aspectRatio==="1:1" ? "1440:1440" : portrait ? "1080:1920" : "1920:1080" };
   }
   return {
     model: "kling3.0_pro", promptText, duration: input.duration,
-    ratio: portrait ? "1080:1920" : "1920:1080", audio: true,
+    ratio: input.aspectRatio==="1:1" ? "1440:1440" : portrait ? "1080:1920" : "1920:1080", audio: true,
   };
 }

@@ -2,6 +2,7 @@ import { PRICING_VERSION } from "@/lib/pricing";
 import { NextRequest, NextResponse } from "next/server";
 import { start } from "workflow/api";
 import { getWorld } from "workflow/runtime";
+import { aspectOptions, promptLimit, referenceError } from "@/lib/video-inputs";
 import { videoModels } from "@/lib/models";
 import { authenticatedClient, readJson } from "@/lib/api/auth";
 import { hasAdminConfiguration } from "@/lib/supabase/admin";
@@ -48,8 +49,8 @@ export async function POST(request: NextRequest) {
   if (!model.durations.includes(Number(body?.duration)))
     return NextResponse.json({ error: "Unsupported duration for this model." }, { status: 400 });
 
-  if (!String(body?.prompt || "").trim())
-    return NextResponse.json({ error: "A scene prompt is required." }, { status: 400 });
+  if (typeof body?.prompt !== "string" || body.prompt.trim().length < 3 || body.prompt.length > promptLimit(model.id))
+    return NextResponse.json({ error: "Enter a scene prompt within this model’s supported limit. The prompt is never truncated." }, { status: 400 });
 
   const projectId = String(body?.projectId ?? "");
   const sceneId = String(body?.sceneId ?? "");
@@ -62,15 +63,29 @@ export async function POST(request: NextRequest) {
       { status: 503 },
     );
 
-  const referenceAssetIds = Array.isArray(body?.referenceAssetIds)
-    ? body.referenceAssetIds.filter((value: unknown): value is string => typeof value === "string").slice(0,40)
-    : [];
+  const referenceAssetIds = body?.referenceAssetIds ?? [];
+  if (!Array.isArray(referenceAssetIds) || referenceAssetIds.length>40 || !referenceAssetIds.every(value=>typeof value==="string") || new Set(referenceAssetIds).size!==referenceAssetIds.length) return NextResponse.json({error:"Invalid reference assets."},{status:400});
 
   const { supabase, userId } = await authenticatedClient();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const { data: project } = await supabase.from("projects").select("resolution").eq("id", projectId).single();
+  const { data: project } = await supabase.from("projects").select("resolution,aspect_ratio").eq("id", projectId).eq("user_id",userId).single();
+  if(!project) return NextResponse.json({error:"Project not found."},{status:404});
   const resolution = String(body?.resolution ?? project?.resolution ?? "720p");
+  if(!model.resolutions?.includes(resolution)) return NextResponse.json({error:"Unsupported resolution."},{status:400});
+  const references = referenceAssetIds.length ? await supabase.from("project_assets").select("id,kind").eq("user_id",userId).eq("project_id",projectId).eq("scene_id",sceneId).in("id",referenceAssetIds) : {data:[],error:null};
+  if(references.error || references.data?.length!==referenceAssetIds.length) return NextResponse.json({error:"Invalid reference assets."},{status:400});
+  const imageCount=references.data.filter(a=>a.kind==="reference_image").length;
+  const audioCount=references.data.filter(a=>a.kind==="reference_audio").length;
+  const videoCount=references.data.filter(a=>a.kind==="reference_video").length;
+  const issue=referenceError(model.id,resolution,imageCount,audioCount,videoCount);
+  if(issue) return NextResponse.json({error:issue},{status:400});
+  const aspect=body?.aspectRatio ?? project.aspect_ratio;
+  if(!aspectOptions(model.id,imageCount).includes(aspect)) return NextResponse.json({error:"Unsupported aspect ratio."},{status:400});
+  if(aspect!==project.aspect_ratio) {
+    const {error:aspectError}=await supabase.from("projects").update({aspect_ratio:aspect}).eq("id",projectId).eq("user_id",userId);
+    if(aspectError) return NextResponse.json({error:"Could not save aspect ratio."},{status:400});
+  }
   const requestId = crypto.randomUUID();
 
   const { data, error } = await supabase.rpc("enqueue_generation_priced", {
