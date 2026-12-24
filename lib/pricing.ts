@@ -75,8 +75,8 @@ export function providerApiCost(modelId:string,duration:number,resolution='720p'
  // Kling 4.5 is billed by the provider in whole Runway credits (USD cents).
  let apiCost=modelId==='kling-4-5' ? Math.ceil(perSecond*duration*100-1e-9)/100 : perSecond*duration;
 
- if ((modelId==='kling-3-0-pro' || modelId==='kling-4-5') && (imageCount>0 || audioCount>0 || videoSeconds>0)) {
-   throw new Error('References are not enabled for this model.');
+ if ((modelId==='kling-3-0-pro' || modelId==='kling-4-5') && (imageCount>2 || audioCount>0 || videoSeconds>0)) {
+   throw new Error('Kling supports up to two image frames only.');
  }
 
  if(modelId==='happywan' && (imageCount>10 || audioCount>0 || videoSeconds>0)) throw new Error('HappyWan supports up to 10 image references.');

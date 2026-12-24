@@ -10,6 +10,7 @@ export function promptLimit(model: string) {
 export function imageLimit(model: string, resolution: string) {
   if (model === "grok-imagine-1-5") return resolution === "1080p" ? 0 : 7;
   if (["wan-3-0","wan-3-0-prime","happywan","seedance-2-5"].includes(model)) return 10;
+  if (["kling-3-0-pro","kling-4-5"].includes(model)) return resolution === "1080p" ? 2 : 0;
   if (model === "runway-4-5") return 1;
   return 0;
 }

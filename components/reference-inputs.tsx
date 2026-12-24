@@ -40,11 +40,12 @@ export default function ReferenceInputs({projectId,sceneId,modelId,resolution,as
   const [previews,setPreviews]=useState<Record<string,string>>({});
   const sceneAssets=useMemo(()=>assets.filter(a=>a.scene_id===sceneId),[assets,sceneId]);
   const maxImages=imageLimit(modelId,resolution);
+  const kling=["kling-3-0-pro","kling-4-5"].includes(modelId);
   const maxAudio=modelId==="seedance-2-5"?10:modelId==="grok-imagine-1-5"?3:0;
   const maxVideo=modelId==="seedance-2-5"?10:0;
   const imageCount=sceneAssets.filter(a=>a.kind==="reference_image").length;
   const enabled=maxImages>0 || maxAudio>0 || maxVideo>0;
-  const accept=[maxImages?"image/jpeg,image/png,image/webp":"",maxAudio?"audio/mpeg,audio/wav,audio/x-wav,audio/mp4,audio/flac":"",maxVideo?"video/mp4,video/quicktime":""].filter(Boolean).join(",");
+  const accept=[maxImages?(kling?"image/jpeg,image/png":"image/jpeg,image/png,image/webp"):"",maxAudio?"audio/mpeg,audio/wav,audio/x-wav,audio/mp4,audio/flac":"",maxVideo?"video/mp4,video/quicktime":""].filter(Boolean).join(",");
   useEffect(()=>{
     let cancelled=false;
     const supabase=createClient();
@@ -63,9 +64,16 @@ export default function ReferenceInputs({projectId,sceneId,modelId,resolution,as
     const count=(type:string)=>sceneAssets.filter(a=>a.kind===type).length+files.filter(f=>kind(f)===type).length;
     if(files.some(f=>!kind(f) || (kind(f)==="reference_image" && (!["image/jpeg","image/png","image/webp"].includes(f.type) || f.size>10*1024*1024)))) {setMessage("Use JPG, PNG or WebP images up to 10 MB each, or supported video/audio.");return;}
     if(count("reference_image")>maxImages || count("reference_audio")>maxAudio || count("reference_video")>maxVideo){setMessage(`This model supports up to ${maxImages} images, ${maxVideo} videos and ${maxAudio} audio references.`);return;}
+    if (kling && files.some(f=>!["image/jpeg","image/png"].includes(f.type))) {setMessage("Kling requires JPG or PNG images.");return;}
     setUploading(true);onBusy(true);setMessage("Uploading private references…");
     const accumulated=[...assets];
     try {
+      if (kling) for (const file of files) {
+        const bitmap=await createImageBitmap(file);
+        const valid=bitmap.width>=300 && bitmap.height>=300 && bitmap.width/bitmap.height>=0.4 && bitmap.width/bitmap.height<=2.5;
+        bitmap.close();
+        if(!valid) throw new Error("Kling images must be at least 300 × 300 pixels and have an aspect ratio between 0.4 and 2.5.");
+      }
       const target=projectId&&sceneId?{projectId,sceneId}:await onEnsureTarget();
       const supabase=createClient();
       const {data:{user}}=await supabase.auth.getUser();
@@ -103,13 +111,14 @@ export default function ReferenceInputs({projectId,sceneId,modelId,resolution,as
 
   return <div className="referencePanel">
     <div className="referenceHead"><b>Generation references</b><small>{imageCount}/{maxImages} images · model limit</small></div>
+    {kling && <small className="referenceMessage">First frame + optional last frame. JPG or PNG, at least 300 × 300 pixels. Clips follow the first frame’s aspect ratio; the project aspect ratio controls the final export.</small>}
     {enabled && <label className={`referenceUpload ${uploading?"disabled":""}`}>
       <span>＋</span><div><b>{uploading?"Uploading…":"Add reference images"}</b><small>Choose multiple images · private · up to {maxImages}</small></div>
       <input hidden disabled={disabled||uploading} type="file" multiple accept={accept} onChange={upload}/>
     </label>}
     {sceneAssets.length>0 && <div className="referenceList">{sceneAssets.map((asset,index)=><div className="referenceItem" key={asset.id}>
       {previews[asset.id]?<img src={previews[asset.id]} alt={`Reference ${index+1}`} style={{width:44,height:44,objectFit:"cover",borderRadius:4}}/>:<span>{asset.kind==="reference_image"?"IMG":asset.kind==="reference_audio"?"AUD":"VID"}</span>}
-      <small>{asset.kind.replace("reference_","")}{asset.duration_seconds?` · ${Number(asset.duration_seconds).toFixed(1)}s`:""}</small><button type="button" disabled={disabled||uploading} onClick={()=>remove(asset)}>Remove</button>
+      <small>{kling && asset.kind==="reference_image" ? (sceneAssets.filter(a=>a.kind==="reference_image").findIndex(a=>a.id===asset.id)===0?"First frame":"Last frame") : asset.kind.replace("reference_","")}{asset.duration_seconds?` · ${Number(asset.duration_seconds).toFixed(1)}s`:""}</small><button type="button" disabled={disabled||uploading} onClick={()=>remove(asset)}>Remove</button>
     </div>)}</div>}
     {message && <small className="referenceMessage">{message}</small>}
   </div>;
