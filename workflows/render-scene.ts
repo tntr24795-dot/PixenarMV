@@ -150,8 +150,11 @@ export async function renderSceneWorkflow(generationId: string) {
       return { status: "succeeded" as const, outputPath };
     }
     const taskId = await submitGeneration(generation);
-    for (let attempt = 0; attempt < 180; attempt += 1) {
-      await sleep("10s");
+    // Long HappyWan renders may remain active for hours. Poll quickly first,
+    // then back off without resubmitting the saved provider task.
+    // 12 × 5s + 174 × 10s + 450 × 60s = 8 hours of durable waits.
+    for (let attempt = 0; attempt < 636; attempt += 1) {
+      await sleep(attempt < 12 ? "5s" : attempt < 186 ? "10s" : "60s");
       const state = await pollGeneration(generation, taskId);
       if (state.status === "failed") {
         await failGeneration(generationId, state.error ?? "Video provider failed.", state.refundable ? "confirmed_refundable" : "billed_failure");
@@ -161,7 +164,7 @@ export async function renderSceneWorkflow(generationId: string) {
         return { status: "succeeded" as const, outputPath: state.outputPath };
       }
     }
-    await failGeneration(generationId, "Video provider timed out after 30 minutes.", "timeout");
+    await failGeneration(generationId, "Video provider timed out after 8 hours of status checks.", "timeout");
     return { status: "failed" as const };
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unexpected render failure.";
